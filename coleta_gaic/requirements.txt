@@ -1,0 +1,4 @@
+requests>=2.31
+python-dotenv>=1.2.0
+pandas>=2.2,<3
+pymongo>=4.18.0

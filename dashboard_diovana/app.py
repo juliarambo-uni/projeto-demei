@@ -34,7 +34,7 @@ st.markdown(
     """
     <style>
       @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap');
-      :root { --ink:#152b3b; --muted:#647789; --line:#e4ebef; --blue:#167d9a; --mint:#dff3ed; }
+    :root { --ink:#152b3b; --muted:#647789; --line:#e4ebef; --blue:#167d9a; --mint:#dff3ed; }
       html, body, [class*="css"] { font-family:'DM Sans',sans-serif; }
       .stApp { background:linear-gradient(180deg,#f6fafb 0%,#f7f9fb 42%,#f5f8fa 100%); color:var(--ink); }
       .block-container { padding-top:1.45rem; padding-bottom:2rem; max-width:1480px; }
@@ -42,19 +42,36 @@ st.markdown(
       h1 { font-size:2rem !important; font-weight:800 !important; }
       h2 { font-size:1.34rem !important; font-weight:750 !important; }
       [data-testid="stSidebar"] { background:#102b3c; }
-      [data-testid="stSidebar"] * { color:#eef7f8 !important; }
-      [data-testid="stSidebar"] [data-baseweb="select"] div { color:#183345 !important; }
-      [data-testid="stMetric"] { background:white; border:1px solid var(--line); padding:16px 18px; border-radius:16px; box-shadow:0 7px 20px rgba(18,55,70,.045); }
+    [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] h3,
+    [data-testid="stSidebar"] [data-testid="stWidgetLabel"] p { color:#eef7f8 !important; }
+    [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p,
+    [data-testid="stSidebar"] [data-testid="stCaptionContainer"] { color:#c2d6dc !important; }
+    [data-testid="stSidebar"] [data-baseweb="select"] > div { background:#f7fafb !important; border-color:#c5d5dc !important; }
+    [data-testid="stSidebar"] [data-baseweb="select"] div,
+    [data-testid="stSidebar"] [data-baseweb="select"] input { color:#183345 !important; }
+    [data-testid="stSidebar"] [data-testid="stSelectbox"] [role="combobox"],
+    [data-testid="stSidebar"] [data-testid="stMultiSelect"] [role="combobox"] { background:#f7fafb !important; color:#183345 !important; }
+    [data-testid="stSidebar"] [data-testid="stSelectbox"] [role="combobox"] *,
+    [data-testid="stSidebar"] [data-testid="stMultiSelect"] [role="combobox"] * { color:#183345 !important; }
+    [data-testid="stSidebar"] [data-testid="stMultiSelect"] input::placeholder { color:#526a78 !important; opacity:1 !important; }
+    [data-testid="stSidebar"] [data-baseweb="tag"],
+    [data-testid="stSidebar"] [data-baseweb="tag"] span { background:#dff3ed !important; color:#164b48 !important; }
+    [data-baseweb="popover"] [role="option"] { color:#183345 !important; }
+    [data-baseweb="popover"] [role="option"]:hover { background:#e2f2ef !important; }
+    .status-pill { color:#147a5a !important; }
+    [data-testid="stMetric"] { background:white; border:1px solid var(--line); padding:15px 17px; border-radius:8px; box-shadow:0 3px 12px rgba(18,55,70,.035); }
       [data-testid="stMetricLabel"] { color:#647789; }
       [data-testid="stMetricValue"] { color:#17384a; font-family:'Manrope',sans-serif; }
-      div[data-testid="stVerticalBlockBorderWrapper"] { background:#fff; border-radius:18px; border:1px solid var(--line); box-shadow:0 7px 20px rgba(18,55,70,.035); }
-      .hero { background:linear-gradient(112deg,#103b50 0%,#12647a 57%,#188c91 100%); padding:25px 28px; border-radius:20px; color:#f3fbfb; margin-bottom:20px; box-shadow:0 12px 28px rgba(16,59,80,.14); }
+    div[data-testid="stVerticalBlockBorderWrapper"] { background:#fff; border-radius:8px; border:1px solid var(--line); box-shadow:0 3px 12px rgba(18,55,70,.03); }
+    .hero { background:linear-gradient(112deg,#103b50 0%,#12647a 57%,#188c91 100%); padding:25px 28px; border-radius:12px; color:#f3fbfb; margin-bottom:20px; box-shadow:0 8px 20px rgba(16,59,80,.1); }
       .hero h1 { color:#fff !important; margin:0 0 5px 0; }
       .hero p { color:#d6eeee; margin:0; font-size:1rem; }
       .eyebrow { font-size:.73rem; font-weight:700; letter-spacing:.13em; text-transform:uppercase; color:#9bd8d2; margin-bottom:8px; }
       .section-note { color:#718495; font-size:.9rem; margin-top:-8px; }
       .status-pill { display:inline-block; background:#e3f5ed; color:#147a5a; padding:5px 10px; border-radius:99px; font-weight:700; font-size:.78rem; }
-      .stDownloadButton button { border-radius:10px; }
+    .stDownloadButton button { border-radius:8px; font-weight:700; }
+    .stDownloadButton button[kind="primary"] { background:#167d9a; border-color:#167d9a; color:#fff; }
+    .stDownloadButton button[kind="primary"]:hover { background:#12647a; border-color:#12647a; color:#fff; }
       footer { visibility:hidden; }
     </style>
     """,
@@ -93,6 +110,11 @@ def carregar_agregado(codigo: str, variavel: str, inicio: str, fim: str, interva
     return resposta
 
 
+@st.cache_data(ttl=45, show_spinner=False)
+def carregar_ultima_medicao(codigo: str, variavel: str):
+    return api_get("/medicoes/ultima", {"estacao": codigo, "variavel": variavel})
+
+
 def data_iso(valor: date, fim_do_dia: bool = False) -> str:
     horario = time.max if fim_do_dia else time.min
     return datetime.combine(valor, horario, tzinfo=FUSO).isoformat(timespec="seconds")
@@ -116,29 +138,42 @@ def montar_frame_agregado(resposta: dict, estacao: dict) -> pd.DataFrame:
 def buscar_medicoes(codigo: str, variavel: str, inicio: str, fim: str) -> pd.DataFrame:
     linhas: list[dict] = []
     pagina = 1
-    while True:
-        resposta = api_get(
-            "/medicoes",
-            {
-                "estacao": codigo,
-                "variavel": variavel,
-                "inicio": inicio,
-                "fim": fim,
-                "limite": LIMITE_PAGINA,
-                "pagina": pagina,
-            },
-        )
-        total = int(resposta.get("total", 0))
-        if total > LIMITE_EXPORTACAO:
-            raise ValueError(
-                f"O período contém {total:,} registros. Reduza o intervalo para exportar; "
-                f"o limite seguro é {LIMITE_EXPORTACAO:,} linhas por arquivo."
+    with requests.Session() as sessao:
+        while True:
+            response = sessao.get(
+                f"{API_URL}/medicoes",
+                params={
+                    "estacao": codigo,
+                    "variavel": variavel,
+                    "inicio": inicio,
+                    "fim": fim,
+                    "limite": LIMITE_PAGINA,
+                    "pagina": pagina,
+                },
+                timeout=20,
             )
-        linhas.extend(resposta.get("dados", []))
-        if len(linhas) >= total or not resposta.get("dados"):
-            break
-        pagina += 1
+            response.raise_for_status()
+            resposta = response.json()
+            total = int(resposta.get("total", 0))
+            if total > LIMITE_EXPORTACAO:
+                raise ValueError(
+                    f"O período contém {total:,} registros. Reduza o intervalo para exportar; "
+                    f"o limite seguro é {LIMITE_EXPORTACAO:,} linhas por arquivo."
+                )
+            linhas.extend(resposta.get("dados", []))
+            if len(linhas) >= total or not resposta.get("dados"):
+                break
+            pagina += 1
     return pd.DataFrame(linhas)
+
+
+def gerar_csv_exportacao(codigo: str, variavel: str, inicio: str, fim: str, nome_estacao: str) -> bytes:
+    bruto_df = buscar_medicoes(codigo, variavel, inicio, fim)
+    if bruto_df.empty:
+        raise ValueError("Não há medições para os filtros selecionados.")
+    bruto_df["timestamp"] = pd.to_datetime(bruto_df["timestamp"], errors="coerce").dt.strftime("%Y-%m-%d %H:%M:%S%z")
+    bruto_df["estacao_nome"] = nome_estacao
+    return bruto_df.to_csv(index=False).encode("utf-8-sig")
 
 
 def moeda_numero(valor, casas=1):
@@ -214,12 +249,15 @@ cobertura_por_par = {(item["estacao"], item["variavel"]): item for item in cober
 
 with st.sidebar:
     st.markdown("### Painel de filtros")
-    st.caption("Escolha o recorte dos dados para atualizar os gráficos.")
-    st.markdown(f'<span class="status-pill">● API {saudacao.get("api", "indisponível")}</span>', unsafe_allow_html=True)
+    st.markdown(f'<span class="status-pill">● API {"conectada" if saudacao.get("api") == "ok" else "indisponível"}</span>', unsafe_allow_html=True)
+    if st.button("Recarregar painel", icon=":material/refresh:", width="stretch"):
+        st.cache_data.clear()
+        st.rerun()
 
     codes = list(estacoes_por_codigo)
     var_disponiveis = [v["variavel"] for v in variaveis_api]
-    variavel = st.selectbox("Variável meteorológica", var_disponiveis, format_func=rotulo_variavel)
+    st.markdown("#### Dados")
+    variavel = st.selectbox("Variável", var_disponiveis, format_func=rotulo_variavel)
     compat_codes = [
         code for code in codes
         if variavel in estacoes_por_codigo[code].get("variaveis", [])
@@ -228,14 +266,15 @@ with st.sidebar:
     if not compat_codes:
         compat_codes = codes
     codigo_principal = st.selectbox(
-        "Estação de referência", compat_codes,
+        "Estação principal", compat_codes,
         format_func=lambda code: f"{estacoes_por_codigo[code].get('nome', code)} · {estacoes_por_codigo[code].get('fonte', '')}",
     )
     alternativas = [code for code in compat_codes if code != codigo_principal]
     comparar = st.multiselect(
-        "Comparar com (até 2)", alternativas,
+        "Estações para comparar (máx. 2)", alternativas,
         format_func=lambda code: f"{estacoes_por_codigo[code].get('nome', code)} · {estacoes_por_codigo[code].get('fonte', '')}",
         max_selections=2,
+        placeholder="Selecione estações",
     )
 
     cobertura_atual = cobertura_por_par.get((codigo_principal, variavel))
@@ -248,7 +287,8 @@ with st.sidebar:
     else:
         primeira, ultima = date.today() - timedelta(days=30), date.today()
 
-    preset = st.selectbox("Período rápido", ["Últimos 7 dias", "Últimos 30 dias", "Últimos 90 dias", "Todo o histórico", "Personalizado"])
+    st.markdown("#### Período")
+    preset = st.selectbox("Intervalo", ["Últimos 7 dias", "Últimos 30 dias", "Últimos 90 dias", "Todo o histórico", "Escolher datas"])
     if preset == "Últimos 7 dias":
         data_fim = ultima
         data_inicio = max(primeira, ultima - timedelta(days=6))
@@ -262,7 +302,7 @@ with st.sidebar:
         data_inicio, data_fim = primeira, ultima
     else:
         periodo_custom = st.date_input(
-            "Intervalo de datas", value=(max(primeira, ultima - timedelta(days=29)), ultima),
+            "Datas inicial e final", value=(max(primeira, ultima - timedelta(days=29)), ultima),
             min_value=primeira, max_value=ultima,
         )
         if isinstance(periodo_custom, (tuple, list)):
@@ -275,12 +315,13 @@ with st.sidebar:
         else:
             data_inicio, data_fim = periodo_custom, ultima
 
+    st.markdown("#### Agrupamento")
     intervalo = st.selectbox(
-        "Resolução dos gráficos", ["dia", "hora", "mes"], index=0,
-        format_func={"dia": "Diária", "hora": "Horária", "mes": "Mensal"}.get,
+        "Mostrar dados por", ["dia", "hora", "mes"], index=0,
+        format_func={"dia": "Por dia", "hora": "Por hora", "mes": "Por mês"}.get,
     )
     st.divider()
-    st.caption("Os dados são consultados pela API do projeto; o dashboard não acessa o banco diretamente.")
+    st.caption("O agrupamento altera a resolução do gráfico.")
 
 if data_inicio > data_fim:
     st.error("A data inicial deve ser anterior à data final.")
@@ -303,9 +344,42 @@ if erros_agregado:
 
 principal_df = next((df for station, df in series if station["estacao"] == codigo_principal), pd.DataFrame())
 
+try:
+    ultima_medicao = carregar_ultima_medicao(codigo_principal, variavel)
+except requests.HTTPError as erro:
+    if erro.response is not None and erro.response.status_code == 404:
+        ultima_medicao = None
+    else:
+        ultima_medicao = None
+        st.warning(f"Não foi possível carregar a leitura mais recente: {erro}")
+except requests.RequestException as erro:
+    ultima_medicao = None
+    st.warning(f"Não foi possível carregar a leitura mais recente: {erro}")
+
+st.markdown("### Leitura mais recente")
+if ultima_medicao:
+    unidade_ultima = ultima_medicao.get("unidade", "")
+    valor_ultima = ultima_medicao.get("valor")
+    st.metric(
+        rotulo_variavel(variavel),
+        f"{moeda_numero(valor_ultima)} {unidade_ultima}".strip(),
+    )
+    nome_estacao = estacoes_por_codigo[codigo_principal].get("nome", codigo_principal)
+    timestamp_ultima = pd.to_datetime(ultima_medicao.get("timestamp"), errors="coerce")
+    texto_atualizacao = (
+        f"Registro mais recente em {timestamp_ultima.strftime('%d/%m/%Y às %H:%M')} (UTC−3)"
+        if not pd.isna(timestamp_ultima)
+        else "Horário da última leitura indisponível"
+    )
+    st.caption(f"{nome_estacao} · {ultima_medicao.get('fonte', 'Fonte não informada')} · {texto_atualizacao}")
+else:
+    st.metric(rotulo_variavel(variavel), "—")
+    st.info("Não há leitura válida para esta estação e variável.")
+
 st.markdown("### Visão geral")
 st.markdown('<p class="section-note">Resumo do recorte selecionado e cobertura disponível.</p>', unsafe_allow_html=True)
-met1, met2, met3, met4 = st.columns(4)
+met1, met2 = st.columns(2)
+met3, met4 = st.columns(2)
 if principal_df.empty:
     met1.metric("Média no período", "—")
     met2.metric("Maior valor", "—")
@@ -368,34 +442,20 @@ with tabela_estacoes:
     st.dataframe(tabela, hide_index=True, width="stretch", height=310)
 
 st.markdown("### Exportar dados")
-st.markdown('<p class="section-note">Baixe medições brutas da estação principal em CSV, respeitando o intervalo e os filtros ativos.</p>', unsafe_allow_html=True)
-export_col, download_col = st.columns([1, 2])
-with export_col:
-    exportar = st.button("Preparar CSV", type="primary", width="stretch")
-if exportar:
-    st.session_state.pop("csv_exportacao", None)
-    st.session_state.pop("csv_exportacao_key", None)
-    with st.spinner("Consultando páginas da API e preparando o CSV…"):
-        try:
-            bruto_df = buscar_medicoes(codigo_principal, variavel, inicio_iso, fim_iso)
-            if bruto_df.empty:
-                st.info("Não há registros para exportar neste recorte.")
-            else:
-                bruto_df["timestamp"] = pd.to_datetime(bruto_df["timestamp"], errors="coerce").dt.strftime("%Y-%m-%d %H:%M:%S%z")
-                bruto_df["estacao_nome"] = estacoes_por_codigo[codigo_principal].get("nome", codigo_principal)
-                st.session_state["csv_exportacao"] = bruto_df.to_csv(index=False).encode("utf-8-sig")
-                st.session_state["csv_linhas"] = len(bruto_df)
-                st.session_state["csv_exportacao_key"] = export_key
-        except (requests.RequestException, ValueError) as erro:
-            st.error(f"Não foi possível preparar o arquivo: {erro}")
-with download_col:
-    if st.session_state.get("csv_exportacao") and st.session_state.get("csv_exportacao_key") == export_key:
-        st.download_button(
-            f"Baixar CSV · {st.session_state['csv_linhas']:,} linhas".replace(",", "."),
-            data=st.session_state["csv_exportacao"],
-            file_name=f"demei_{codigo_principal}_{variavel}_{data_inicio}_{data_fim}.csv",
-            mime="text/csv",
-            width="stretch",
-        )
+st.markdown('<p class="section-note">CSV da estação e do período selecionados · limite de 100 mil linhas.</p>', unsafe_allow_html=True)
+st.download_button(
+    "Baixar CSV",
+    data=lambda: gerar_csv_exportacao(
+        codigo_principal,
+        variavel,
+        inicio_iso,
+        fim_iso,
+        estacoes_por_codigo[codigo_principal].get("nome", codigo_principal),
+    ),
+    file_name=f"demei_{codigo_principal}_{variavel}_{data_inicio}_{data_fim}.csv",
+    mime="text/csv",
+    type="primary",
+    icon=":material/download:",
+)
 
 st.caption("DEMEI · Projeto Integrador — Gestão da Infraestrutura · Horário local: America/Sao_Paulo (UTC−3).")

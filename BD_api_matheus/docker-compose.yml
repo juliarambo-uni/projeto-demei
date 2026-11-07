@@ -36,6 +36,64 @@ services:
       retries: 10
       start_period: 10s
 
+  coleta_gaic:
+    build:
+      context: ../coleta_gaic
+      dockerfile: Dockerfile
+    container_name: demei_coleta_gaic
+    env_file:
+      - ../coleta_gaic/.env
+    environment:
+      MONGO_URI: mongodb://mongo:27017
+      MONGO_DB: demei
+      GAIC_INTERVAL_SECONDS: "900"
+      GAIC_INITIAL_LOOKBACK_HOURS: "720"
+      GAIC_MAX_LOOKBACK_HOURS: "720"
+      GAIC_OVERLAP_HOURS: "2"
+      GAIC_RAW_DIR: /dados_brutos
+    volumes:
+      - ../coleta_gaic/dados_brutos:/dados_brutos
+    depends_on:
+      mongo:
+        condition: service_healthy
+    restart: unless-stopped
+
+  coleta_open_meteo:
+    build:
+      context: ../coleta_OpenMeteo_Murilo
+      dockerfile: Dockerfile
+    container_name: demei_coleta_open_meteo
+    environment:
+      MONGO_URI: mongodb://mongo:27017
+      MONGO_DB: demei
+      OPENMETEO_INTERVAL_SECONDS: "86400"
+      OPENMETEO_RETRY_SECONDS: "900"
+      OPENMETEO_MAX_BACKFILL_DAYS: "60"
+      OPENMETEO_RAW_DIR: /dados_brutos
+    volumes:
+      - ../coleta_OpenMeteo_Murilo/dados_brutos:/dados_brutos
+    depends_on:
+      mongo:
+        condition: service_healthy
+    restart: unless-stopped
+
+  importa_weather_underground:
+    build:
+      context: ../coleta_dados/weather_underground_carol
+      dockerfile: Dockerfile
+    container_name: demei_importa_weather_underground
+    environment:
+      MONGO_URI: mongodb://mongo:27017
+      MONGO_DB: demei
+      WU_INTERVAL_SECONDS: "300"
+      WU_RAW_DIR: /dados_brutos
+    volumes:
+      - ../coleta_dados/weather_underground_carol/dados_brutos:/dados_brutos:ro
+    depends_on:
+      mongo:
+        condition: service_healthy
+    restart: unless-stopped
+
   dashboard:
     build:
       context: ../dashboard_diovana

@@ -26,13 +26,17 @@ Dependência: pip install requests
 """
 
 import json
+import logging
 import os
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import requests
+from dotenv import load_dotenv
 
+logger = logging.getLogger("coleta.gaic")
+load_dotenv(Path(__file__).with_name(".env"))
 TIMEOUT = 30  # segundos
 
 
@@ -62,6 +66,7 @@ JANELA_MINIMA_H = 1         # não divide janelas menores que isso
 def _pedir(cfg: dict, inicio: datetime, fim: datetime) -> dict:
     """Um pedido à API para o intervalo [inicio, fim] (UTC)."""
     for tentativa in range(TENTATIVAS_429):
+        logger.info("GET LI-COR Cloud: janela UTC %s a %s", inicio, fim)
         resp = requests.get(
             cfg["url"],
             headers={"Authorization": f"Bearer {cfg['token']}"},
@@ -74,14 +79,19 @@ def _pedir(cfg: dict, inicio: datetime, fim: datetime) -> dict:
         )
         if resp.status_code == 429 and tentativa < TENTATIVAS_429 - 1:
             espera = float(resp.headers.get("Retry-After", 30))
-            print(f"API pediu para esperar {espera:.0f}s (429). Tentando de novo...")
+            logger.warning("LI-COR respondeu HTTP 429; nova tentativa em %.0fs", espera)
             time.sleep(espera)
             continue
         if resp.status_code >= 400:
-            # a API costuma explicar o motivo no corpo da resposta
-            print(f"ERRO {resp.status_code} da API: {resp.text[:500]}")
-        resp.raise_for_status()  # 401/403 = token inválido
-        return resp.json()
+            logger.error("LI-COR respondeu HTTP %s: %s", resp.status_code, resp.text[:500])
+        resp.raise_for_status()
+        dados = resp.json()
+        logger.info(
+            "LI-COR respondeu HTTP %s com %d leitura(s)",
+            resp.status_code,
+            len(dados.get("data") or []),
+        )
+        return dados
     raise RuntimeError("Não foi possível obter dados (limite de requisições).")
 
 
@@ -120,11 +130,12 @@ def coletar_dados_brutos(horas: float = 24) -> dict:
     itens = []
     for i, (ini, fi) in enumerate(janelas, start=1):
         if len(janelas) > 1:
-            print(f"Janela {i}/{len(janelas)}: {ini:%Y-%m-%d} a {fi:%Y-%m-%d}")
+            logger.info("Janela %d/%d: %s a %s", i, len(janelas), ini, fi)
         itens += _coletar_janela(cfg, ini, fi)
         if i < len(janelas):
             time.sleep(PAUSA_ENTRE_PEDIDOS)
 
+    logger.info("Coleta GAIC concluída: %d leitura(s) em %d janela(s)", len(itens), len(janelas))
     return {"data": itens, "max_results": False, "janelas": len(janelas)}
 
 
@@ -141,6 +152,7 @@ def salvar_bruto(dados: dict | list) -> Path:
         json.dumps(dados, ensure_ascii=False, indent=None if grande else 2),
         encoding="utf-8",
     )
+    logger.info("JSON bruto GAIC salvo em %s", arquivo)
 
     limite = time.time() - cfg["ttl_h"] * 3600
     for antigo in pasta.glob("gaic_*.json"):
@@ -175,6 +187,10 @@ def obter_dados_gaic_anual(salvar: bool = True, tratar: bool = True):
 
 
 if __name__ == "__main__":
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    )
     resultado = obter_dados_gaic()
     print("Unidades:", resultado["unidades"])
     print("Total de leituras:", len(resultado["leituras"]))

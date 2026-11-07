@@ -13,6 +13,8 @@ Dashboard em Streamlit para visualizar os dados meteorológicos padronizados do 
 
 ## Executar o projeto completo com Docker
 
+Configure `coleta_gaic/.env` com `GAIC_TOKEN` e `GAIC_LOGGER_SN` antes de iniciar os serviços. Esse arquivo é local e ignorado pelo Git; use `coleta_gaic/.env.example` como referência.
+
 Na raiz do repositório:
 
 ```bash
@@ -23,7 +25,11 @@ docker compose -f BD_api_matheus/docker-compose.yml up --build -d
 - API: <http://localhost:8000/docs>
 - MongoDB: `localhost:27017`
 
-O Compose inicia MongoDB, API e dashboard. O dashboard espera a API ficar saudável antes de iniciar. Os dados não são inseridos automaticamente.
+O Compose inicia MongoDB, API, os coletores GAIC e Open-Meteo, o importador de CSV do Weather Underground e o dashboard. O GAIC faz um backfill de até 30 dias e depois consulta a cada 15 minutos; Open-Meteo atualiza o histórico disponível diariamente, com atraso de cerca de seis dias. As gravações usam upsert para não duplicar medições.
+
+O Weather Underground ainda não oferece coleta automática neste projeto: o importador acompanha `coleta_dados/weather_underground_carol/dados_brutos` e grava CSVs novos ou alterados. Baixe os CSVs da estação e coloque-os nessa pasta para integrá-los.
+
+Use **Recarregar painel** na lateral para descartar o cache do dashboard e buscar imediatamente os dados mais recentes já gravados no MongoDB. Para acompanhar a coleta, use `docker compose -f BD_api_matheus/docker-compose.yml logs -f coleta_gaic`.
 
 ### Cadastrar estações e carregar dados reais
 

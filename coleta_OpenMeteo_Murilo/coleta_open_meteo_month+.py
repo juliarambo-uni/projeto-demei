@@ -216,6 +216,11 @@ def coletar_open_meteo(
     logger.info("Coletando Open-Meteo (%s) %s -> %s", modo, inicio, fim)
     resposta = _requisitar_com_tentativas(url, parametros)
     dados = resposta.json()
+    logger.info(
+        "Open-Meteo respondeu HTTP %s com %d registro(s) horário(s)",
+        resposta.status_code,
+        len(dados.get("hourly", {}).get("time", [])),
+    )
 
     # Validação mínima: a resposta tem o que esperamos?
     if "hourly" not in dados or "time" not in dados["hourly"]:
