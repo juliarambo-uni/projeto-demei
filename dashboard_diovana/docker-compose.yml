@@ -1,0 +1,14 @@
+services:
+  demei-dashboard:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "${DASHBOARD_PORT:-8501}:8501"
+    environment:
+      WEATHER_API_BASE_URL: ${WEATHER_API_BASE_URL:-}
+      STREAMLIT_SERVER_HEADLESS: "true"
+      STREAMLIT_BROWSER_GATHER_USAGE_STATS: "false"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
