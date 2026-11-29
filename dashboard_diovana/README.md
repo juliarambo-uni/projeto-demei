@@ -1,30 +1,74 @@
-# DEMEI · Observatório do Tempo
+# DEMEI · Dashboard meteorológico em Python
 
-## Dashboard Python + Streamlit
+Aplicação feita em **Python + Streamlit**, preparada para execução em Docker. Consulta a API DEMEI em tempo de execução; não inclui medições fictícias nem precisa de uma chave para a API descrita pelo OpenAPI fornecido.
 
-A implementação Dockerizada do dashboard está em `streamlit_app/` e é escrita em **Python**. Ela consulta a API meteorológica descrita no OpenAPI fornecido e mostra o estado do serviço, estações, variáveis e unidades, última medição, séries temporais, mapa de localizações, cobertura dos dados e downloads CSV. Os nomes dos meses nos gráficos são exibidos em português e em minúsculas, independentemente do idioma do navegador. A tabela de série permite selecionar colunas adicionais, e o CSV acompanha essa seleção. O mapa usa tiles padrão do OpenStreetMap, sem chave de API; requer internet e mantém a atribuição aos colaboradores do OSM.
+A interface apresenta o estado do serviço, estações ativas, variáveis e unidades, cobertura do banco, última medição, série temporal com filtros, mapa interativo e downloads CSV da série, da última leitura, da cobertura e das localizações das estações. O fundo do mapa usa tiles padrão do OpenStreetMap, sem chave de API, com atribuição visível aos colaboradores do OSM; os tiles requerem internet e são carregados conforme a visualização interativa.
 
-O `Dockerfile` na raiz constrói uma imagem Python 3.12; o `docker-compose.yml` expõe o Streamlit em `http://localhost:8501`.
+## Executar com Docker Compose
 
-### Iniciar com Docker
+1. Instale e inicie o Docker Desktop (Windows/macOS) ou Docker Engine com o plugin Docker Compose (Linux).
+2. Na raiz do repositório, copie o arquivo `.env.example` para `.env` e edite `WEATHER_API_BASE_URL`.
+3. Ainda na raiz do repositório, execute:
 
-```bash
-cp .env.example .env
-# Confira WEATHER_API_BASE_URL no arquivo .env.
-docker compose up --build
+   ```bash
+   docker compose up --build
+   ```
+
+4. Abra [http://localhost:8501](http://localhost:8501).
+
+Se a API estiver rodando no mesmo computador que o Docker, use no `.env`:
+
+```env
+WEATHER_API_BASE_URL=http://host.docker.internal:8000
+DASHBOARD_PORT=8501
 ```
 
-No Windows PowerShell, use `Copy-Item .env.example .env`. Para parar, pressione `Ctrl+C` ou execute `docker compose down` em outro terminal.
+**Dentro do container, `localhost:8000` aponta para o próprio container**, não para o computador. O Compose adiciona `host.docker.internal` para alcançar a máquina host; isso funciona nas versões atuais de Docker Desktop e Docker Engine. Se a API estiver em outra máquina, use um endereço HTTP/HTTPS acessível pelo container. Se API e dashboard estiverem em containers na mesma rede Compose, informe o nome do serviço, por exemplo `http://api:8000`.
 
-Se a API estiver rodando no mesmo computador, a configuração de exemplo usa `http://host.docker.internal:8000`. **Dentro do container, `localhost` aponta para o próprio container.** Se a API estiver em outro servidor, configure o endereço acessível pelo Docker. A API precisa escutar numa interface alcançável pelo container. A conexão é feita em Python no servidor; CORS de navegador não é necessário.
+O Streamlit faz as requisições de dados pelo servidor Python. Portanto, não é preciso habilitar CORS para a origem do navegador. A rede do container, porém, precisa alcançar a API, e o servidor meteorológico precisa escutar em uma interface acessível, não somente dentro de outro container.
 
-Veja [`streamlit_app/README.md`](streamlit_app/README.md) para instalação sem Docker, campos da API, downloads e testes.
+A porta local pode ser alterada por `DASHBOARD_PORT` no arquivo `.env`.
 
-### Testes Python
+## Gráficos e tamanho das consultas
+
+Os controles filtram estação, variável, período e intervalo (`hora`, `dia` ou `mês`). As séries usam `/medicoes/agregado` por padrão. Só uma série horária com até dois dias tenta `/medicoes`, limitada a 5.000 registros. Se a resposta informar mais registros que esse limite, a aplicação troca para `/medicoes/agregado`. Assim, a interface não tenta carregar um ano inteiro de medições brutas.
+
+O gráfico usa valor/média e, quando retornados pela API, desenha a faixa de mínimo e máximo. Os meses aparecem em português, com abreviações em minúsculas. Use **Colunas da tabela de série** para revelar ou ocultar campos disponíveis; o CSV contém as mesmas colunas selecionadas na tabela. Os arquivos CSV são codificados em UTF-8 com BOM e separados por `;` para facilitar a abertura no Excel configurado para português (Brasil).
+
+## Executar sem Docker (opcional)
+
+Requer Python 3.12+.
+
+```bash
+cd streamlit_app
+python -m venv .venv
+# Linux/macOS:
+source .venv/bin/activate
+# Windows PowerShell:
+# .venv\\Scripts\\Activate.ps1
+python -m pip install -r requirements.txt
+# Linux/macOS: substitua pelo endereço alcançável da API.
+export WEATHER_API_BASE_URL=http://localhost:8000
+streamlit run app.py
+```
+
+Ao executar sem Docker, configure `WEATHER_API_BASE_URL` no ambiente do processo ou informe a URL base no campo da barra lateral.
+
+## Testes
+
+Os testes unitários não chamam a API nem usam medições simuladas como dados do dashboard:
 
 ```bash
 cd streamlit_app
 python -m unittest discover -s tests -v
 ```
 
-> O código do Streamlit e da integração meteorológica está em Python. O frontend gerado pelo WebDev em `client/` é legado do protótipo anterior e não é copiado para a imagem Docker. O `Dockerfile` e o Compose são, respectivamente, arquivos de configuração de container e orquestração.
+## Arquivos
+
+- `app.py`: interface Streamlit, visualizações Plotly, tabela, mapa Folium e downloads.
+- `chart_utils.py`: abreviações dos meses em português e seleção de colunas de série.
+- `weather_api.py`: cliente HTTP, normalização do OpenAPI e regras de consulta/exportação.
+- `requirements.txt`: dependências Python.
+- `../Dockerfile` e `../docker-compose.yml`: imagem Python e orquestração local.
+- `.streamlit/config.toml`: tema e parâmetros do Streamlit.
+- `tests/`: testes unitários sem acesso externo.
