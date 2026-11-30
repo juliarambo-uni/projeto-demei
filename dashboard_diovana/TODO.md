@@ -1,0 +1,6 @@
+# DEMEI · Correções de usabilidade solicitadas em 28/11/2026
+
+- [x] **Título e revisão dos textos** — Aumentar a visibilidade do título principal. Corrigir erros ortográficos e rótulos inadequados, incluindo os exemplos “registross”, “variaveis não” e “explorar medido”, e revisar os demais textos apresentados ao usuário. O H1 agora tem maior tamanho, peso e contraste; os rótulos apresentados foram revisados.
+- [x] **Rótulos de meses** — Corrigir a legenda de agosto, atualmente exibida como “grande”, e padronizar a capitalização das iniciais de todos os meses em português. O eixo usa abreviações pt-BR em minúsculas (jan–dez) com testes para meses e virada do ano.
+- [x] **Colunas da tabela de série** — Dar ao usuário uma opção na seção “Tabela de série” para mostrar as colunas atualmente ocultas, mantendo selecionadas por padrão as colunas principais. O multisseletor permite escolher as colunas, e o CSV reflete a seleção.
+- [x] **Módulo incluído na imagem Docker** — Copiar `chart_utils.py` para o diretório `/app` da imagem junto com `app.py` e `weather_api.py`, para que as importações do dashboard funcionem no container. O `Dockerfile` agora copia os três módulos; testes e compilação passaram.

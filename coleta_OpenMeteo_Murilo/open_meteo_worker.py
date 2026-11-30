@@ -18,6 +18,7 @@ FONTE = "Open-Meteo"
 LATITUDE = -28.388
 LONGITUDE = -53.914
 INTERVALO_SEGUNDOS = int(os.getenv("OPENMETEO_INTERVAL_SECONDS", "86400"))
+INTERVALO_PREVISAO_SEGUNDOS = int(os.getenv("OPENMETEO_FORECAST_INTERVAL_SECONDS", "900"))
 RETRY_SECONDS = int(os.getenv("OPENMETEO_RETRY_SECONDS", "900"))
 MAX_BACKFILL_DAYS = int(os.getenv("OPENMETEO_MAX_BACKFILL_DAYS", "60"))
 PASTA_BRUTOS = Path(os.getenv("OPENMETEO_RAW_DIR", "/dados_brutos"))
@@ -44,8 +45,13 @@ _COLETOR_SPEC.loader.exec_module(_COLETOR)
 
 def periodo_para_coletar(medicoes) -> tuple[date, date] | None:
     fim = datetime.now(FUSO_UTC).date() - timedelta(days=6)
+    limite_fim = datetime.combine(fim + timedelta(days=1), datetime.min.time(), tzinfo=FUSO_UTC)
     ultima = medicoes.find_one(
-        {"estacao": CODIGO_ESTACAO, "fonte": FONTE},
+        {
+            "estacao": CODIGO_ESTACAO,
+            "fonte": FONTE,
+            "timestamp": {"$lt": limite_fim},
+        },
         {"timestamp": 1},
         sort=[("timestamp", -1)],
     )
@@ -98,6 +104,48 @@ def preparar_operacoes(pacote: dict) -> list[UpdateOne]:
     return operacoes
 
 
+def preparar_operacoes_atuais(pacote: dict, agora_utc: datetime) -> list[UpdateOne]:
+    atual = pacote.get("dados_brutos", {}).get("current", {})
+    texto_horario = atual.get("time")
+    if not texto_horario:
+        return []
+
+    timestamp = datetime.fromisoformat(texto_horario.replace("Z", "+00:00"))
+    if timestamp.tzinfo is None:
+        timestamp = timestamp.replace(tzinfo=FUSO_UTC)
+    else:
+        timestamp = timestamp.astimezone(FUSO_UTC)
+
+    if agora_utc.tzinfo is None:
+        raise ValueError("agora_utc precisa informar o fuso horário.")
+    if timestamp > agora_utc.astimezone(FUSO_UTC):
+        return []
+
+    operacoes = []
+    for campo_api, (variavel, unidade) in VARIAVEIS.items():
+        valor_bruto = atual.get(campo_api)
+        if valor_bruto is None:
+            continue
+        valor = float(valor_bruto)
+        if not math.isfinite(valor):
+            continue
+
+        chave = {
+            "estacao": CODIGO_ESTACAO,
+            "timestamp": timestamp,
+            "variavel": variavel,
+            "fonte": FONTE,
+        }
+        documento = {
+            **chave,
+            "valor": valor,
+            "unidade": unidade,
+            "tipo_dado": "estimado",
+        }
+        operacoes.append(UpdateOne(chave, {"$set": documento}, upsert=True))
+    return operacoes
+
+
 def garantir_indices(banco) -> None:
     medicoes = banco["medicoes"]
     medicoes.create_index(
@@ -131,6 +179,7 @@ def coletar_e_gravar(medicoes) -> bool:
         fim,
         latitude=LATITUDE,
         longitude=LONGITUDE,
+        variaveis=list(VARIAVEIS),
         modo="historico",
         salvar=True,
         pasta_saida=PASTA_BRUTOS,
@@ -145,6 +194,33 @@ def coletar_e_gravar(medicoes) -> bool:
         "Open-Meteo sincronizado: HTTP %s, %d pontos horários, %d novas, %d atualizadas",
         pacote["metadados"]["status_http"],
         pacote["metadados"]["total_registros"],
+        resultado.upserted_count,
+        resultado.modified_count,
+    )
+    return True
+
+
+def coletar_previsao_atual(medicoes) -> bool:
+    agora_utc = datetime.now(FUSO_UTC)
+    pacote = _COLETOR.coletar_open_meteo(
+        agora_utc.date(),
+        agora_utc.date(),
+        latitude=LATITUDE,
+        longitude=LONGITUDE,
+        variaveis=list(VARIAVEIS),
+        modo="previsao",
+        salvar=False,
+        pasta_saida=PASTA_BRUTOS,
+    )
+    operacoes = preparar_operacoes_atuais(pacote, agora_utc)
+    if not operacoes:
+        LOGGER.warning("Open-Meteo não retornou condições atuais utilizáveis")
+        return False
+
+    resultado = medicoes.bulk_write(operacoes, ordered=False)
+    LOGGER.info(
+        "Open-Meteo atual sincronizado: %d variáveis, %d novas, %d atualizadas",
+        len(operacoes),
         resultado.upserted_count,
         resultado.modified_count,
     )
@@ -166,14 +242,23 @@ def main() -> None:
     garantir_indices(banco)
     medicoes = banco["medicoes"]
 
+    ultima_coleta_historica = 0.0
     while True:
+        agora = time.monotonic()
+        if agora - ultima_coleta_historica >= INTERVALO_SEGUNDOS:
+            try:
+                coletar_e_gravar(medicoes)
+                ultima_coleta_historica = time.monotonic()
+            except Exception:
+                LOGGER.exception("Falha na coleta histórica Open-Meteo")
+
         try:
-            solicitou_coleta = coletar_e_gravar(medicoes)
-            espera = INTERVALO_SEGUNDOS if solicitou_coleta else INTERVALO_SEGUNDOS
+            coletar_previsao_atual(medicoes)
         except Exception:
-            LOGGER.exception("Falha na coleta/sincronização Open-Meteo")
-            espera = RETRY_SECONDS
-        time.sleep(max(espera, 60))
+            LOGGER.exception("Falha na coleta atual Open-Meteo")
+            time.sleep(max(RETRY_SECONDS, 60))
+            continue
+        time.sleep(max(INTERVALO_PREVISAO_SEGUNDOS, 60))
 
 
 if __name__ == "__main__":

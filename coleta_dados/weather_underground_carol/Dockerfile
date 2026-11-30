@@ -8,5 +8,6 @@ WORKDIR /app
 COPY requirements.txt ./requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
 COPY worker_csv.py ./worker_csv.py
+COPY fontes ./fontes
 
 CMD ["python", "worker_csv.py"]

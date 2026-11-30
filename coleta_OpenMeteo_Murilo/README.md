@@ -16,6 +16,7 @@ Open-Meteo  →  [este módulo]  →  JSON bruto + pacote (metadados + dados)  �
 |---|---|
 | `coleta_open_meteo_week.py` | Versão **semana**: o padrão do script é coletar **7 dias**. Não define unidades (usa as da API). |
 | `coleta_open_meteo_month+.py` | Versão **mês**: o padrão do script é coletar **30 dias** e tem a opção `--dias`. Define as unidades explicitamente. |
+| `open_meteo_worker.py` | Worker do Compose: mantém o backfill histórico e sincroniza condições atuais periodicamente com o MongoDB. |
 | `requirements.txt` | Dependências (`requests`). |
 
 ### Diferenças entre as duas versões
@@ -317,9 +318,17 @@ python -c "from coleta_open_meteo_week import coletar_open_meteo; p = coletar_op
 
 ### Papel no sistema
 
-- Um orquestrador (script agendado ou botão de atualização) chama `coletar_open_meteo` e entrega o `pacote` ao ETL.
-- O dashboard **não** deve chamar o coletor; ele apenas lê do banco.
+- O `open_meteo_worker.py` chama `coletar_open_meteo` em dois fluxos: histórico diário até D-6 e condições atuais a cada 15 minutos. Os dados atuais são gravados como `estimado`; horários futuros nunca são salvos como a última leitura.
+- No Compose integrado, o dashboard lê as medições persistidas no banco e não chama diretamente o coletor.
 - O caminho padrão de saída é relativo ao diretório de onde o programa roda. Em outro ambiente (ex.: Docker), passe `pasta_saida` explicitamente.
+
+Para ajustar a frequência atual no Compose, configure `OPENMETEO_FORECAST_INTERVAL_SECONDS` (padrão: `900`, ou 15 minutos). A API de previsão não precisa de chave; a disponibilidade pode variar conforme o serviço.
+
+### Testes do worker
+
+```powershell
+python -m unittest discover -s . -p "test*.py" -v
+```
 
 ---
 

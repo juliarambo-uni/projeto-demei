@@ -1,13 +1,33 @@
-FROM python:3.12-slim
+FROM python:3.12-slim-bookworm
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PIP_NO_CACHE_DIR=1
+    PIP_NO_CACHE_DIR=1 \
+    STREAMLIT_SERVER_HEADLESS=true \
+    STREAMLIT_BROWSER_GATHER_USAGE_STATS=false
 
 WORKDIR /app
+
+RUN addgroup --system streamlit && adduser --system --ingroup streamlit streamlit
+
+RUN mkdir -p /home/streamlit/.streamlit
+
+COPY config.toml /home/streamlit/.streamlit/config.toml
+
 COPY requirements.txt ./requirements.txt
-RUN pip install --no-cache-dir -r requirements.txt
-COPY app.py ./app.py
+
+RUN python -m pip install --upgrade pip && \
+    python -m pip install -r requirements.txt
+
+COPY app.py weather_api.py chart_utils.py ./
+
+RUN chown -R streamlit:streamlit /home/streamlit /app
+
+USER streamlit
 
 EXPOSE 8501
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8501/_stcore/health', timeout=3)"]
+
 CMD ["streamlit", "run", "app.py", "--server.address=0.0.0.0", "--server.port=8501"]

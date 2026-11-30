@@ -55,6 +55,15 @@ VARIAVEIS_PADRAO = [
     "direct_normal_irradiance",  # irradiância direta normal (DNI)
 ]
 
+VARIAVEIS_ATUAIS = [
+    "temperature_2m",
+    "relative_humidity_2m",
+    "precipitation",
+    "wind_speed_10m",
+    "wind_direction_10m",
+    "shortwave_radiation",
+]
+
 # Pasta onde os brutos ficam guardados temporariamente.
 PASTA_BRUTOS_PADRAO = Path("data/raw/open_meteo")
 
@@ -212,6 +221,8 @@ def coletar_open_meteo(
         "timezone": "UTC",  # horários em UTC: evita confusão de fuso/horário de verão
         **UNIDADES,
     }
+    if modo == "previsao":
+        parametros["current"] = ",".join(VARIAVEIS_ATUAIS)
 
     logger.info("Coletando Open-Meteo (%s) %s -> %s", modo, inicio, fim)
     resposta = _requisitar_com_tentativas(url, parametros)

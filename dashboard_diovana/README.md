@@ -1,91 +1,86 @@
-# Dashboard meteorológico — Diovana
+# DEMEI · Dashboard meteorológico em Python
 
-Dashboard em Streamlit para visualizar os dados meteorológicos padronizados do projeto DEMEI. A aplicação consome exclusivamente a API FastAPI (`BD_api_matheus`) — não acessa o MongoDB nem lê arquivos brutos diretamente.
+Aplicação feita em **Python + Streamlit**, preparada para execução em Docker. Consulta a API DEMEI em tempo de execução; não inclui medições fictícias nem precisa de uma chave para a API descrita pelo OpenAPI fornecido.
 
-## Funcionalidades
+A interface apresenta o estado do serviço, estações ativas, variáveis e unidades, cobertura do banco, última medição, série temporal com filtros, mapa interativo e downloads CSV da série, da última leitura, da cobertura e das localizações das estações. O fundo do mapa usa tiles padrão do OpenStreetMap, sem chave de API, com atribuição visível aos colaboradores do OSM; os tiles requerem internet e são carregados conforme a visualização interativa.
 
-- Seleção de variável, estação, período e resolução horária/diária/mensal;
-- Série temporal com média e faixa mínima/máxima;
-- Comparação da estação de referência com até duas outras estações/fontes;
-- Indicadores-resumo e quadro de cobertura da API;
-- Mapa das estações cadastradas e tabela de coordenadas;
-- Exportação das medições brutas filtradas para CSV, com paginação da API e limite de segurança de 100 mil linhas.
+O painel atualiza automaticamente a cada cinco minutos. A última leitura mostra há quanto tempo foi registrada e exibe um aviso quando tem mais de três horas; atualizar o painel não cria medições novas, que dependem da disponibilidade e da frequência de coleta de cada fonte.
 
-## Executar o projeto completo com Docker
+## Executar com Docker Compose
 
-Configure `coleta_gaic/.env` com `GAIC_TOKEN` e `GAIC_LOGGER_SN` antes de iniciar os serviços. Esse arquivo é local e ignorado pelo Git; use `coleta_gaic/.env.example` como referência.
+1. Instale e inicie o Docker Desktop (Windows/macOS) ou Docker Engine com o plugin Docker Compose (Linux).
+2. No diretório `dashboard_diovana`, copie `.env.example` para `.env`.
+3. Nesse diretório, execute:
 
-Na raiz do repositório:
+   ```bash
+   docker compose up --build
+   ```
 
-```bash
-docker compose -f BD_api_matheus/docker-compose.yml up --build -d
+4. Abra [http://localhost:8501](http://localhost:8501).
+
+Se a API estiver rodando no mesmo computador que o Docker, use no `.env`:
+
+```env
+WEATHER_API_BASE_URL=http://host.docker.internal:8000
+DASHBOARD_PORT=8501
 ```
 
-- Dashboard: <http://localhost:8501>
-- API: <http://localhost:8000/docs>
-- MongoDB: `localhost:27017`
+**Dentro do container, `localhost:8000` aponta para o próprio container**, não para o computador. O Compose adiciona `host.docker.internal` para alcançar a máquina host; isso funciona nas versões atuais de Docker Desktop e Docker Engine. Se a API estiver em outra máquina, use um endereço HTTP/HTTPS acessível pelo container. Se API e dashboard estiverem em containers na mesma rede Compose, informe o nome do serviço, por exemplo `http://api:8000`.
 
-O Compose inicia MongoDB, API, os coletores GAIC e Open-Meteo, o importador de CSV do Weather Underground e o dashboard. O GAIC faz um backfill de até 30 dias e depois consulta a cada 15 minutos; Open-Meteo atualiza o histórico disponível diariamente, com atraso de cerca de seis dias. As gravações usam upsert para não duplicar medições.
+O Streamlit faz as requisições de dados pelo servidor Python. Portanto, não é preciso habilitar CORS para a origem do navegador. A rede do container, porém, precisa alcançar a API, e o servidor meteorológico precisa escutar em uma interface acessível, não somente dentro de outro container.
 
-O Weather Underground ainda não oferece coleta automática neste projeto: o importador acompanha `coleta_dados/weather_underground_carol/dados_brutos` e grava CSVs novos ou alterados. Baixe os CSVs da estação e coloque-os nessa pasta para integrá-los.
+A porta local pode ser alterada por `DASHBOARD_PORT` no arquivo `.env`.
 
-Use **Recarregar painel** na lateral para descartar o cache do dashboard e buscar imediatamente os dados mais recentes já gravados no MongoDB. Para acompanhar a coleta, use `docker compose -f BD_api_matheus/docker-compose.yml logs -f coleta_gaic`.
+## Gráficos e tamanho das consultas
 
-### Cadastrar estações e carregar dados reais
+Os controles filtram estação, variável, período e intervalo (`hora`, `dia` ou `mês`). As séries usam `/medicoes/agregado` por padrão. Só uma série horária com até dois dias tenta `/medicoes`, limitada a 5.000 registros. Se a resposta informar mais registros que esse limite, a aplicação troca para `/medicoes/agregado`. Assim, a interface não tenta carregar um ano inteiro de medições brutas.
 
-O serviço da API inclui os scripts do responsável pelo banco. O diretório padronizado do ETL é montado em `/dados_padronizados` dentro do container.
+O gráfico usa valor/média e, quando retornados pela API, desenha a faixa de mínimo e máximo. Os meses aparecem em português, com abreviações em minúsculas. Use **Colunas da tabela de série** para revelar ou ocultar campos disponíveis; o CSV contém as mesmas colunas selecionadas na tabela. Os arquivos CSV são codificados em UTF-8 com BOM e separados por `;` para facilitar a abertura no Excel configurado para português (Brasil).
 
-```bash
-docker compose -f BD_api_matheus/docker-compose.yml exec api python scripts/criar_indices.py
-docker compose -f BD_api_matheus/docker-compose.yml exec api python scripts/cadastrar_estacoes.py estacoes.csv
-```
+## Executar sem Docker (opcional)
 
-Para importar um arquivo JSON ou CSV produzido pelo ETL, substitua pelo nome do arquivo que estiver em `processamento_etl_poli/dados_padronizados`:
-
-```bash
-docker compose -f BD_api_matheus/docker-compose.yml exec api \
-  python scripts/importar_dados.py /dados_padronizados/SEU_ARQUIVO.json
-```
-
-O arquivo já versionado no repositório também pode ser usado para uma demonstração:
-
-```bash
-docker compose -f BD_api_matheus/docker-compose.yml exec api \
-  python scripts/importar_dados.py \
-  /dados_padronizados/medicoes_padronizadas_2025-09-30_2026-10-14_1428.json
-```
-
-Depois, abra ou atualize <http://localhost:8501>. Se o banco estiver vazio, os filtros continuam disponíveis, mas os gráficos exibem um estado sem dados.
-
-## Executar somente o dashboard localmente
-
-Com a API já iniciada em `localhost:8000`:
+Requer Python 3.12+.
 
 ```bash
 cd dashboard_diovana
 python -m venv .venv
-# Linux/macOS: source .venv/bin/activate
-# Windows: .venv\Scripts\activate
-pip install -r requirements.txt
+# Linux/macOS:
+source .venv/bin/activate
+# Windows PowerShell:
+# .venv\\Scripts\\Activate.ps1
+python -m pip install -r requirements.txt
+# Linux/macOS: substitua pelo endereço alcançável da API.
+export WEATHER_API_BASE_URL=http://localhost:8000
 streamlit run app.py
 ```
 
-Se a API estiver em outro endereço, defina `API_URL` antes de iniciar:
+Ao executar sem Docker, configure `WEATHER_API_BASE_URL` no ambiente do processo ou informe a URL base no campo da barra lateral.
+
+## Testes
+
+Os testes unitários não chamam a API nem usam medições simuladas como dados do dashboard:
 
 ```bash
-API_URL=http://localhost:8000 streamlit run app.py
+cd dashboard_diovana
+python -m unittest discover -s . -p "test*.py" -v
 ```
 
-No PowerShell:
+## Arquivos
 
-```powershell
-$env:API_URL = "http://localhost:8000"
-streamlit run app.py
+- `app.py`: interface Streamlit, visualizações Plotly, tabela, mapa Folium e downloads.
+- `chart_utils.py`: abreviações dos meses em português e seleção de colunas de série.
+- `weather_api.py`: cliente HTTP, normalização do OpenAPI e regras de consulta/exportação.
+- `requirements.txt`: dependências Python.
+- `Dockerfile` e `docker-compose.yml`: imagem Python e execução isolada do dashboard.
+- `config.toml`: tema e parâmetros do Streamlit.
+- `test_chart_utils.py` e `test_weather_api.py`: testes unitários sem acesso externo.
+
+Para executar API, MongoDB, coletores e dashboard juntos, use o Compose de
+`BD_api_matheus` a partir da raiz do repositório:
+
+```bash
+docker compose -f BD_api_matheus/docker-compose.yml up --build
 ```
 
-## Observações
-
-- O intervalo padrão é baseado no período informado por `/cobertura` para a estação e variável selecionadas.
-- Consultas de gráficos usam `/medicoes/agregado` para evitar baixar grandes volumes de dados.
-- O CSV usa `/medicoes` com paginação, preserva campos de origem e bloqueia exportações acima de 100 mil registros para proteger a aplicação.
-- Se a API ou o banco não estiverem acessíveis, a tela informa o endereço de conexão e orienta verificar os serviços.
+Esse Compose cadastra as estações do arquivo `BD_api_matheus/estacoes.csv`
+antes de iniciar a API e configura o dashboard para consultar `http://api:8000`.
