@@ -4,7 +4,9 @@ Aplicação feita em **Python + Streamlit**, preparada para execução em Docker
 
 A interface apresenta o estado do serviço, estações ativas, variáveis e unidades, cobertura do banco, última medição, série temporal com filtros, mapa interativo e downloads CSV da série, da última leitura, da cobertura e das localizações das estações. O fundo do mapa usa tiles padrão do OpenStreetMap, sem chave de API, com atribuição visível aos colaboradores do OSM; os tiles requerem internet e são carregados conforme a visualização interativa.
 
-O painel atualiza automaticamente a cada cinco minutos. A última leitura mostra há quanto tempo foi registrada e exibe um aviso quando tem mais de três horas; atualizar o painel não cria medições novas, que dependem da disponibilidade e da frequência de coleta de cada fonte.
+O painel usa rótulos em linguagem simples, texto com contraste reforçado, fonte maior e indicação visível de foco do teclado. O gráfico tem uma descrição textual, e os nomes das estações também aparecem fora do mapa. As configurações técnicas ficam recolhidas na barra lateral; as opções avançadas da tabela, detalhes da leitura e informações do histórico também ficam em áreas expansíveis para manter a consulta principal objetiva. Tabelas largas podem ser percorridas com as setas do teclado. As barras de ferramentas em inglês do gráfico e das tabelas ficam ocultas; os comandos necessários para personalizar e baixar dados permanecem disponíveis em português.
+
+O painel atualiza automaticamente a cada cinco minutos; a pessoa usuária pode pausar essa atualização no controle **Atualização automática** ou atualizar manualmente. A medida mais recente mostra há quanto tempo foi registrada e exibe um aviso em tom de atenção quando tem mais de três horas; atualizar o painel não cria medições novas, que dependem da disponibilidade e da frequência de coleta de cada fonte.
 
 ## Executar com Docker Compose
 
@@ -35,7 +37,7 @@ A porta local pode ser alterada por `DASHBOARD_PORT` no arquivo `.env`.
 
 Os controles filtram estação, variável, período e intervalo (`hora`, `dia` ou `mês`). As séries usam `/medicoes/agregado` por padrão. Só uma série horária com até dois dias tenta `/medicoes`, limitada a 5.000 registros. Se a resposta informar mais registros que esse limite, a aplicação troca para `/medicoes/agregado`. Assim, a interface não tenta carregar um ano inteiro de medições brutas.
 
-O gráfico usa valor/média e, quando retornados pela API, desenha a faixa de mínimo e máximo. Os meses aparecem em português, com abreviações em minúsculas. Use **Colunas da tabela de série** para revelar ou ocultar campos disponíveis; o CSV contém as mesmas colunas selecionadas na tabela. Os arquivos CSV são codificados em UTF-8 com BOM e separados por `;` para facilitar a abertura no Excel configurado para português (Brasil).
+O gráfico usa valor/média e, quando retornados pela API, desenha a faixa de mínimo e máximo. Os meses aparecem em português, com abreviações em minúsculas. Em **Personalizar tabela e baixar dados**, escolha as informações que deseja exibir; o CSV contém as mesmas colunas selecionadas na tabela. Os arquivos CSV são codificados em UTF-8 com BOM e separados por `;` para facilitar a abertura no Excel configurado para português (Brasil).
 
 ## Executar sem Docker (opcional)
 

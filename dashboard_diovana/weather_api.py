@@ -326,18 +326,18 @@ def measurement_freshness(
 
     segundos = int(age.total_seconds())
     if segundos < 60:
-        texto = "Atualizada agora"
+        texto = "Registrada agora"
     elif segundos < 3600:
-        texto = f"Atualizada há {segundos // 60} min"
+        texto = f"Registrada há {segundos // 60} min"
     elif segundos < 86400:
         horas, minutos = divmod(segundos // 60, 60)
-        texto = f"Atualizada há {horas} h"
+        texto = f"Registrada há {horas} h"
         if minutos:
             texto += f" {minutos} min"
     else:
         dias, restante = divmod(segundos, 86400)
         horas = restante // 3600
-        texto = f"Atualizada há {dias} dia" + ("" if dias == 1 else "s")
+        texto = f"Registrada há {dias} dia" + ("" if dias == 1 else "s")
         if horas:
             texto += f" e {horas} h"
     return texto, age <= pd.Timedelta(stale_after)

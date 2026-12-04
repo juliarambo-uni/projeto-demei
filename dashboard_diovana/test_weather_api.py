@@ -113,8 +113,8 @@ class WeatherApiTests(unittest.TestCase):
         now = datetime(2026, 1, 1, 12, tzinfo=timezone.utc)
         fresh = measurement_freshness("2026-01-01T09:00:00Z", now)
         stale = measurement_freshness("2026-01-01T08:59:00Z", now)
-        self.assertEqual(fresh, ("Atualizada há 3 h", True))
-        self.assertEqual(stale, ("Atualizada há 3 h 1 min", False))
+        self.assertEqual(fresh, ("Registrada há 3 h", True))
+        self.assertEqual(stale, ("Registrada há 3 h 1 min", False))
 
     def test_measurement_freshness_reports_invalid_and_future_timestamps(self):
         now = datetime(2026, 1, 1, 12, tzinfo=timezone.utc)

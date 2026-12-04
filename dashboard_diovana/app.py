@@ -17,7 +17,6 @@ from weather_api import (
     WeatherApiError,
     csv_bytes,
     get_json,
-    health_summary,
     load_latest,
     load_time_series,
     measurement_freshness,
@@ -32,45 +31,170 @@ st.set_page_config(
     page_title="DEMEI · Observatório do Tempo",
     page_icon="🌿",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="collapsed",
 )
-st_autorefresh(interval=300_000, key="dashboard_autorefresh")
+# Streamlit does not expose page language or embedded map labels through its API.
+st.html(
+    """
+    <script>
+    (() => {
+      const localizeMapControls = (mapFrame) => {
+        const mapDocument = mapFrame.contentDocument;
+        if (!mapDocument?.documentElement || !mapDocument.head) return;
+        mapDocument.documentElement.lang = "pt-BR";
+        const zoomIn = mapDocument.querySelector(".leaflet-control-zoom-in");
+        const zoomOut = mapDocument.querySelector(".leaflet-control-zoom-out");
+        if (zoomIn) {
+          zoomIn.setAttribute("aria-label", "Aumentar o zoom do mapa");
+          zoomIn.setAttribute("title", "Aumentar o zoom do mapa");
+        }
+        if (zoomOut) {
+          zoomOut.setAttribute("aria-label", "Diminuir o zoom do mapa");
+          zoomOut.setAttribute("title", "Diminuir o zoom do mapa");
+        }
+        if (!mapDocument.getElementById("demei-map-focus-style")) {
+          const focusStyle = mapDocument.createElement("style");
+          focusStyle.id = "demei-map-focus-style";
+          focusStyle.textContent =
+            ".leaflet-control-zoom a:focus-visible { outline: 3px solid #155eef !important; outline-offset: 2px !important; }";
+          mapDocument.head.appendChild(focusStyle);
+        }
+      };
+
+      const applyAccessibilityLabels = () => {
+        document.documentElement.lang = "pt-BR";
+
+        const skipLink = document.querySelector('[data-testid="stSkipToContent"]');
+        if (skipLink) {
+          skipLink.textContent = "Pular para o conteúdo principal";
+          skipLink.setAttribute("aria-label", "Pular para o conteúdo principal");
+        }
+
+        document.querySelectorAll('a[aria-label="Link to heading"]').forEach((link) => {
+          link.setAttribute("aria-label", "Link para este título");
+        });
+
+        document.querySelectorAll('[data-testid="stDateInput"]').forEach((widget) => {
+          const group = widget.querySelector('[role="group"]');
+          const label = group?.getAttribute("aria-label") || "data";
+          const parts = { day: "Dia", month: "Mês", year: "Ano" };
+          widget.querySelectorAll('[role="spinbutton"]').forEach((field) => {
+            const part = field.getAttribute("aria-label")?.split(",")[0].trim().toLowerCase();
+            if (parts[part]) field.setAttribute("aria-label", `${parts[part]} de ${label.toLowerCase()}`);
+          });
+          const dateField = widget.querySelector('input[type="date"]');
+          if (dateField) dateField.setAttribute("aria-label", `${label}, dia, mês e ano`);
+          const calendarButton = widget.querySelector('[data-testid="stDateInputCalendarButton"]');
+          if (calendarButton) {
+            const accessibleName = `Abrir calendário — ${label.toLowerCase()}`;
+            calendarButton.setAttribute("aria-label", accessibleName);
+            calendarButton.setAttribute("title", accessibleName);
+          }
+        });
+
+        document.querySelectorAll('button[aria-label="Open"]').forEach((button) => {
+          button.setAttribute("aria-label", "Abrir opções");
+        });
+
+        const sidebarButton = document.querySelector('[data-testid="stExpandSidebarButton"]');
+        if (sidebarButton) {
+          const isExpanded = sidebarButton.getAttribute("aria-expanded") === "true";
+          sidebarButton.setAttribute("aria-label", isExpanded ? "Recolher menu lateral" : "Abrir menu lateral");
+        }
+
+        const refreshFrame = document.querySelector('iframe[title="streamlit_autorefresh.st_autorefresh"]');
+        if (refreshFrame) refreshFrame.setAttribute("aria-hidden", "true");
+
+        document.querySelectorAll('[data-testid="stTableStyledTable"]').forEach((table) => {
+          const scrollRegion = table.parentElement;
+          if (!scrollRegion || scrollRegion.scrollWidth <= scrollRegion.clientWidth + 2) return;
+          const headers = Array.from(table.querySelectorAll("thead th"))
+            .map((header) => header.innerText.trim())
+            .filter(Boolean);
+          const tableName = headers.length ? `Tabela com as colunas: ${headers.join(", ")}` : "Tabela de dados";
+          scrollRegion.setAttribute("role", "region");
+          scrollRegion.setAttribute("tabindex", "0");
+          scrollRegion.setAttribute(
+            "aria-label",
+            `${tableName}. Use as setas esquerda e direita para percorrer as colunas.`,
+          );
+        });
+
+        const mapFrame = document.querySelector('iframe[src*="streamlit_folium.st_folium"]');
+        if (mapFrame) {
+          mapFrame.title = "Mapa interativo das estações meteorológicas de Ijuí";
+          if (!mapFrame.dataset.demeiAccessibility) {
+            mapFrame.dataset.demeiAccessibility = "true";
+            mapFrame.addEventListener("load", () => localizeMapControls(mapFrame));
+          }
+          localizeMapControls(mapFrame);
+        }
+      };
+
+      applyAccessibilityLabels();
+      if (!window.__demeiAccessibilityObserver) {
+        window.__demeiAccessibilityObserver = new MutationObserver(applyAccessibilityLabels);
+        window.__demeiAccessibilityObserver.observe(document.documentElement, {
+          childList: true,
+          subtree: true,
+        });
+      }
+    })();
+    </script>
+    """,
+    unsafe_allow_javascript=True,
+)
 
 st.markdown(
     """
     <style>
-      @import url('https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;600;700;800&display=swap');
-      :root { --forest:#31572c; --forest-dark:#244323; --sage:#e8ede1; --clay:#d4a373; --ink:#263226; --muted:#818878; --paper:#fffef9; }
-      html, body, [class*="css"] { font-family: 'Alegreya Sans', 'Segoe UI', sans-serif; }
-      .stApp { background: #f4f3eb; color:var(--ink); }
-      [data-testid="stHeader"] { background:rgba(244,243,235,.9); }
-      [data-testid="stSidebar"] { background:#f8f7f0; border-right:1px solid #e4e6da; }
+      :root { --forest:#31572c; --forest-dark:#244323; --ink:#263226; --muted:#505b4b; --paper:#fffef9; --page:#f4f3eb; --border:#c8cdbf; --focus:#155eef; }
+      html, body, [class*="css"] { font-family: Arial, "Segoe UI", sans-serif; font-size:17px; }
+      .stApp { background:var(--page); color:var(--ink); }
+      [data-testid="stHeader"] { background:rgba(244,243,235,.96); }
+      [data-testid="stAppDeployButton"], [data-testid="stMainMenu"] { display:none; }
+      [data-testid="stToolbar"] { pointer-events:none; }
+      [data-testid="stExpandSidebarButton"] { color:#244323 !important; opacity:1 !important; pointer-events:auto; }
+      [data-testid="stExpandSidebarButton"] [data-testid="stIconMaterial"] { color:#244323 !important; opacity:1 !important; }
+      [data-testid="stExpander"] summary [data-testid="stIconMaterial"] { color:var(--muted) !important; }
+      a[href="#stMain"] { color:#244323 !important; background:var(--paper) !important; border:1px solid #68745f; border-radius:4px; padding:.25rem .5rem; }
+      [data-testid="stSidebar"] { background:#f8f7f0; border-right:1px solid var(--border); }
       [data-testid="stSidebar"] .block-container { padding-top:1.3rem; }
-      .block-container { max-width:1500px; padding-top:1.35rem; padding-bottom:2rem; }
-      h1,h2,h3 { color:#293a2b; letter-spacing:-.02em; }
-      h1 { color:#1d321d !important; font-size:3.35rem !important; font-weight:800 !important; line-height:1.02 !important; letter-spacing:-.035em !important; }
+      .block-container { max-width:1500px; padding-top:1.6rem; padding-bottom:2.5rem; }
+      h1,h2,h3 { color:#223322; letter-spacing:-.02em; }
+      h1 { color:#1d321d !important; font-size:2.75rem !important; font-weight:750 !important; line-height:1.12 !important; letter-spacing:-.025em !important; }
       h1 em { color:var(--forest); }
-      h2 { font-size:1.35rem !important; font-weight:700 !important; }
-      [data-testid="stMetric"] { background:var(--paper); border:1px solid #e5e6db; border-radius:14px; padding:16px 18px; box-shadow:0 3px 15px rgba(52,62,41,.025); }
-      [data-testid="stMetricLabel"] p { color:#858b7b; font-size:.82rem; }
-      [data-testid="stMetricValue"] { color:#2e3f2d; font-size:1.8rem; }
-      [data-testid="stVerticalBlockBorderWrapper"] > div { background:var(--paper); border:1px solid #e5e6db; border-radius:16px; padding:1rem 1.1rem; }
+      h2 { font-size:1.55rem !important; font-weight:700 !important; }
+      h3 { font-size:1.3rem !important; font-weight:700 !important; }
+      p, label, [data-testid="stMarkdownContainer"] { color:var(--ink); }
+      [data-testid="stCaptionContainer"] { color:var(--muted); font-size:.98rem; line-height:1.5; }
+      [data-testid="stWidgetLabel"] p { color:var(--ink); font-size:1rem; font-weight:600; }
+      [data-testid="stVerticalBlockBorderWrapper"] > div { background:var(--paper); border:1px solid var(--border); border-radius:16px; padding:1rem 1.1rem; }
       [data-testid="stForm"] { border:0; padding:0; }
-      .hero-kicker { color:#89917e; font-size:.72rem; font-weight:700; letter-spacing:.14em; margin:0 0 .45rem; }
-      .hero-subtitle { color:#7b8274; font-size:1.1rem; margin-top:.6rem; }
-      .micro-label { color:#929789; font-size:.7rem; font-weight:700; letter-spacing:.11em; text-transform:uppercase; }
-      .latest-number { color:#244323; font-size:3.6rem; line-height:1; font-weight:600; letter-spacing:-.05em; }
-      .latest-unit { color:#798271; font-size:1.1rem; margin-left:.5rem; }
-      .status-ok { color:#31572c; background:#edf3e7; border:1px solid #d7e2ce; border-radius:999px; padding:.35rem .65rem; font-size:.8rem; font-weight:700; }
-      .status-off { color:#976446; background:#faf0e5; border:1px solid #eadac8; border-radius:999px; padding:.35rem .65rem; font-size:.8rem; font-weight:700; }
-      div.stButton > button[kind="primary"], div.stFormSubmitButton > button[kind="primary"] { background:#31572c; border-color:#31572c; }
-      div.stButton > button[kind="primary"]:hover, div.stFormSubmitButton > button[kind="primary"]:hover { background:#244323; border-color:#244323; }
-      .stDownloadButton button { border-color:#dce2d5; color:#31572c; }
-      [data-testid="stDataFrame"] { border:1px solid #e9eae0; border-radius:10px; overflow:hidden; }
-      div[data-testid="stAlert"] { border-radius:12px; }
-      hr { border-color:#e4e6da; }
+      .hero-kicker { color:var(--muted); font-size:.9rem; font-weight:700; letter-spacing:.08em; margin:0 0 .45rem; }
+      .hero-subtitle { color:#414c3d; font-size:1.15rem; line-height:1.55; margin-top:.6rem; }
+      .micro-label { color:var(--muted); font-size:.9rem; font-weight:700; letter-spacing:.06em; text-transform:uppercase; }
+      .latest-number { color:#244323; font-size:3rem; line-height:1.1; font-weight:650; letter-spacing:-.03em; }
+      .latest-unit { color:var(--muted); font-size:1.1rem; margin-left:.5rem; }
+      .status-ok { color:#244323; background:#edf3e7; border:1px solid #aebfa3; border-radius:999px; padding:.4rem .75rem; font-size:.95rem; font-weight:700; }
+      .status-off { color:#663c18; background:#fff4df; border:1px solid #d6b77d; border-radius:999px; padding:.4rem .75rem; font-size:.95rem; font-weight:700; }
+      div.stButton > button:not([kind="primary"]), div.stFormSubmitButton > button:not([kind="primary"]), .stDownloadButton button { background:var(--paper) !important; border:1px solid #68745f !important; color:#244323 !important; min-height:2.7rem; font-size:1rem; }
+      div.stButton > button:not([kind="primary"]):hover, div.stFormSubmitButton > button:not([kind="primary"]):hover, .stDownloadButton button:hover { background:#edf3e7 !important; border-color:#244323 !important; color:#173317 !important; }
+      div.stButton > button p, div.stFormSubmitButton > button p, .stDownloadButton button p { color:inherit !important; }
+      div.stButton > button[kind="primary"], div.stFormSubmitButton > button[kind="primary"] { background:#244323 !important; border-color:#244323 !important; color:#fff !important; min-height:2.8rem; font-size:1rem; }
+      div.stButton > button[kind="primary"] p, div.stFormSubmitButton > button[kind="primary"] p { color:#fff !important; }
+      div.stButton > button[kind="primary"]:hover, div.stFormSubmitButton > button[kind="primary"]:hover { background:#173317 !important; border-color:#173317 !important; color:#fff !important; }
+      [data-testid="stAlertContainer"] { background:var(--paper) !important; border:1px solid var(--border) !important; border-radius:12px !important; color:var(--ink) !important; }
+      [data-testid="stAlertContainer"] [data-testid^="stAlertContent"] { background:transparent !important; color:inherit !important; }
+      [data-testid="stAlertContainer"] p, [data-testid="stAlertContainer"] svg { color:inherit !important; fill:currentColor !important; }
+      [data-testid="stAlertContainer"]:has([data-testid="stAlertContentSuccess"]) { background:#edf3e7 !important; border-color:#aebfa3 !important; color:#244323 !important; }
+      [data-testid="stAlertContainer"]:has([data-testid="stAlertContentWarning"]) { background:#fff4df !important; border-color:#d6b77d !important; color:#663c18 !important; }
+      [data-testid="stAlertContainer"]:has([data-testid="stAlertContentError"]) { background:#fff0ef !important; border-color:#d7a09c !important; color:#652b2b !important; }
+      [data-testid="stAlertContainer"]:has([data-testid="stAlertContentInfo"]) { background:#edf4fa !important; border-color:#adc4d2 !important; color:#243b4a !important; }
+      button:focus-visible, a:focus-visible, input:focus-visible, [role="combobox"]:focus-visible, [tabindex="0"]:focus-visible { outline:3px solid var(--focus) !important; outline-offset:2px !important; }
+      hr { border-color:var(--border); }
       footer { visibility:hidden; }
-      @media (max-width: 700px) { h1 { font-size:2.35rem !important; } .block-container { padding-left:1rem; padding-right:1rem; } }
+      @media (max-width: 700px) { h1 { font-size:2.15rem !important; } h2 { font-size:1.4rem !important; } .block-container { padding-left:1rem; padding-right:1rem; } }
     </style>
     """,
     unsafe_allow_html=True,
@@ -132,11 +256,25 @@ def variable_choices(station: dict[str, Any], variables: list[dict[str, str]]) -
     return choices
 
 
-def present_station_name(code: str, stations: list[dict[str, Any]]) -> str:
-    for station in stations:
-        if station["estacao"] == code:
-            return station["nome"]
-    return code
+def friendly_variable_label(item: dict[str, str]) -> str:
+    labels = {
+        "temperatura": "Temperatura do ar",
+        "umidade_relativa": "Umidade do ar",
+        "precipitacao": "Chuva",
+        "irradiancia": "Intensidade da luz solar",
+        "velocidade_vento": "Velocidade do vento",
+        "direcao_vento": "Direção do vento",
+    }
+    return labels.get(item["name"].casefold(), item["label"])
+
+
+def friendly_measure_type(value: Any) -> str:
+    labels = {
+        "medido": "Observação registrada pela estação",
+        "observado": "Observação registrada pela estação",
+        "estimado": "Estimativa meteorológica",
+    }
+    return labels.get(str(value or "").casefold(), str(value or "Não informado"))
 
 
 def normalize_plot_frame(frame: pd.DataFrame) -> pd.DataFrame:
@@ -203,16 +341,16 @@ def make_series_chart(frame: pd.DataFrame, title: str, unit: str) -> go.Figure:
             )
         )
     figure.update_layout(
-        title={"text": title, "font": {"size": 14, "color": "#52604c"}},
+        title={"text": title, "font": {"size": 17, "color": "#34412f"}},
         height=360,
         margin={"l": 12, "r": 18, "t": 55, "b": 25},
         paper_bgcolor="#fffef9",
         plot_bgcolor="#fffef9",
-        font={"family": "Alegreya Sans, sans-serif", "color": "#697261", "size": 12},
+        font={"family": "Arial, sans-serif", "color": "#46513f", "size": 14},
         hovermode="x unified",
         legend={"orientation": "h", "y": 1.12, "x": 1, "xanchor": "right"},
-        xaxis={"title": None, "showgrid": False, "zeroline": False},
-        yaxis={"title": unit or "Valor", "gridcolor": "#eceee5", "zeroline": False},
+        xaxis={"title": None, "showgrid": False, "zeroline": False, "tickfont": {"size": 14}},
+        yaxis={"title": f"Valor ({unit})" if unit else "Valor", "gridcolor": "#dfe3d8", "zeroline": False, "tickfont": {"size": 14}},
     )
     figure.update_xaxes(**month_axis_settings(frame["timestamp"]))
     return figure
@@ -242,12 +380,11 @@ def make_station_map(stations: list[dict[str, Any]]) -> folium.Map | None:
     )
     for station in located:
         name = html.escape(str(station.get("nome", station["estacao"])))
-        code = html.escape(str(station["estacao"]))
         source = html.escape(str(station.get("fonte") or "Não informada"))
         altitude = station.get("altitude")
         altitude_text = f"<br>Altitude: {display_number(altitude, 0)} m" if altitude is not None else ""
         popup = folium.Popup(
-            f"<strong>{name}</strong><br>Código: {code}<br>Fonte: {source}{altitude_text}",
+            f"<strong>{name}</strong><br>Origem dos dados: {source}{altitude_text}",
             max_width=280,
         )
         folium.CircleMarker(
@@ -258,7 +395,7 @@ def make_station_map(stations: list[dict[str, Any]]) -> folium.Map | None:
             fill=True,
             fill_color="#31572c",
             fill_opacity=0.95,
-            tooltip=f"{name} · {code}",
+            tooltip=name,
             popup=popup,
         ).add_to(map_object)
     if len(located) > 1:
@@ -296,66 +433,67 @@ def export_frame(frame: pd.DataFrame, stations: list[dict[str, Any]], variables:
 
 
 with st.sidebar:
-    st.markdown("## 🌦️ DEMEI")
-    st.caption("OBSERVATÓRIO DO TEMPO · IJUÍ / RS")
-    st.divider()
-    st.markdown("### Fonte de dados")
+    st.markdown("**🌦️ DEMEI**")
+    st.caption("Observatório do tempo · Ijuí / RS")
     configured_url = st.session_state.get("api_base_url", os.getenv("WEATHER_API_BASE_URL", ""))
-    with st.form("api_connection_form", clear_on_submit=False):
-        entered_url = st.text_input(
-            "URL base da API",
-            value=configured_url,
-            placeholder="http://host.docker.internal:8000",
-            help="Use a raiz da API, sem /docs. Exemplo local com Docker: http://host.docker.internal:8000",
-        )
-        connect = st.form_submit_button("Conectar e carregar dados", type="primary", use_container_width=True)
-    if connect:
-        try:
-            clean_url = validate_base_url(entered_url)
-            st.session_state["api_base_url"] = clean_url
-            st.session_state.pop("station_select", None)
-            st.session_state.pop("variable_select", None)
-            clear_api_cache()
-            st.rerun()
-        except ValueError as exc:
-            st.error(str(exc))
-    if st.button("↻ Atualizar dados da API", use_container_width=True):
-        clear_api_cache()
-        st.rerun()
-    st.caption("O container consulta a API pelo servidor Python. Não é necessária configuração de CORS no navegador.")
-    st.divider()
-    st.markdown("### Sobre este painel")
-    st.caption("Dados padronizados de estações meteorológicas. Períodos longos usam a agregação do banco para reduzir tráfego.")
+    with st.expander("Configurações da equipe", expanded=False):
+        st.caption("Esta área é destinada à equipe que mantém o painel.")
+        with st.form("api_connection_form", clear_on_submit=False):
+            entered_url = st.text_input(
+                "Endereço da fonte de dados",
+                value=configured_url,
+                placeholder="http://host.docker.internal:8000",
+                help="Informe o endereço principal da fonte, sem acrescentar /docs.",
+            )
+            connect = st.form_submit_button("Conectar", type="primary", use_container_width=True)
+        if connect:
+            try:
+                clean_url = validate_base_url(entered_url)
+                st.session_state["api_base_url"] = clean_url
+                st.session_state.pop("station_select", None)
+                st.session_state.pop("variable_select", None)
+                clear_api_cache()
+                st.rerun()
+            except ValueError as exc:
+                st.error(str(exc))
 
 api_base_url = st.session_state.get("api_base_url", os.getenv("WEATHER_API_BASE_URL", "")).strip()
 
-st.markdown('<p class="hero-kicker">OBSERVATÓRIO METEOROLÓGICO · IJUÍ / RS</p>', unsafe_allow_html=True)
-st.title("O clima em perspectiva.")
-st.markdown('<p class="hero-subtitle">Uma leitura clara das condições e dos registros meteorológicos do nosso território.</p>', unsafe_allow_html=True)
-st.caption("Este painel atualiza automaticamente a cada 5 minutos.")
+st.markdown('<p class="hero-kicker">OBSERVATÓRIO DO TEMPO · IJUÍ / RS</p>', unsafe_allow_html=True)
+st.title("Consulte as condições do tempo")
+st.markdown('<p class="hero-subtitle">Escolha uma estação, uma medida e um período para acompanhar o clima.</p>', unsafe_allow_html=True)
 
 if not api_base_url:
-    st.info("Configure a URL base da API na barra lateral para carregar estações, medições, gráficos e mapa. Nenhum dado de demonstração é exibido.")
-    st.markdown("**Com Docker:** se a API estiver rodando no mesmo computador, use `http://host.docker.internal:8000` como endereço base. Veja as instruções em `README.md`.")
+    st.info("Este painel ainda não está conectado aos dados. Peça à equipe responsável para concluir a configuração.")
     st.stop()
 
-health_payload: Any = None
 health_error: str | None = None
 try:
-    health_payload = cached_json(api_base_url, "/saude")
+    cached_json(api_base_url, "/saude")
 except WeatherApiError as exc:
     health_error = str(exc)
 
-health_col, update_col = st.columns([5, 1])
+health_col, update_col, automatic_refresh_col = st.columns([5, 1, 2])
 with health_col:
     if health_error:
-        st.markdown(f'<span class="status-off">● API indisponível</span> &nbsp; {html.escape(health_error)}', unsafe_allow_html=True)
+        st.markdown('<span class="status-off">Conexão indisponível</span>', unsafe_allow_html=True)
     else:
-        st.markdown(f'<span class="status-ok">● API online</span> &nbsp; {html.escape(health_summary(health_payload))}', unsafe_allow_html=True)
+        st.markdown('<span class="status-ok">Dados conectados</span>', unsafe_allow_html=True)
 with update_col:
     if st.button("Atualizar", key="header_refresh", use_container_width=True):
         clear_api_cache()
         st.rerun()
+with automatic_refresh_col:
+    automatic_refresh = st.toggle(
+        "Atualização automática",
+        value=True,
+        key="automatic_refresh_toggle",
+    )
+if automatic_refresh:
+    st_autorefresh(interval=300_000, key="dashboard_autorefresh")
+    st.caption("Atualização automática a cada 5 minutos.")
+else:
+    st.caption("Atualização automática pausada. Use Atualizar para buscar novamente.")
 
 stations: list[dict[str, Any]] = []
 variables: list[dict[str, str]] = []
@@ -377,53 +515,56 @@ try:
 except WeatherApiError as exc:
     coverage_error = str(exc)
 
-known_counts = coverage["registros"].dropna() if not coverage.empty and "registros" in coverage else pd.Series(dtype=float)
-record_count = int(known_counts.sum()) if not known_counts.empty else None
-kpi1, kpi2, kpi3, kpi4 = st.columns(4)
-kpi1.metric("Estações ativas", f"{len(stations):02d}" if not station_error else "—")
-kpi2.metric("Variáveis no catálogo", f"{len(variables):02d}" if not variable_error else "—")
-kpi3.metric("Registros cobertos", f"{record_count:,}".replace(",", ".") if record_count is not None else "—")
-kpi4.metric("Estado da API", "Online" if not health_error else "Indisponível")
-
 if health_error:
-    st.error("A API não respondeu em `/saude`. As demais áreas ainda tentam carregar separadamente. Confira a URL e a conectividade do container.")
+    st.error("Não foi possível atualizar os dados agora. Confira sua conexão ou tente novamente.")
 if station_error:
-    st.error(f"Falha ao carregar as estações: {station_error}")
+    st.error("Não foi possível carregar a lista de estações.")
 if variable_error:
-    st.error(f"Falha ao carregar as variáveis: {variable_error}")
-if coverage_error:
-    st.warning(f"Falha ao carregar a cobertura: {coverage_error}")
+    st.error("Não foi possível carregar a lista de medidas.")
+if health_error or station_error or variable_error or coverage_error:
+    with st.expander("Detalhes para a equipe de suporte"):
+        for label, detail in (
+            ("Conexão", health_error),
+            ("Estações", station_error),
+            ("Medidas", variable_error),
+            ("Datas disponíveis", coverage_error),
+        ):
+            if detail:
+                st.write(f"**{label}:** {detail}")
 
 st.divider()
-st.subheader("Explorar medições")
+st.header("Escolha o que deseja consultar")
 if not stations:
     if not station_error:
-        st.info("A API não retornou estações ativas. Confirme a fonte de dados ou tente atualizar.")
+        st.info("Não há estações disponíveis no momento. Tente atualizar mais tarde.")
     st.stop()
 
-station_labels = {
-    f"{item['nome']} · {item['estacao']}": item["estacao"] for item in stations
-}
-label_to_station = {value: key for key, value in station_labels.items()}
-station_keys = list(station_labels.values())
+station_name_counts = pd.Series([item["nome"] for item in stations]).value_counts()
+station_labels = {}
+for item in stations:
+    label = item["nome"]
+    if station_name_counts.get(label, 0) > 1 and item.get("fonte"):
+        label = f"{label} · {item['fonte']}"
+    station_labels[item["estacao"]] = label
+station_keys = list(station_labels)
 current_station_code = st.session_state.get("station_select")
 if current_station_code not in station_keys:
     current_station_code = station_keys[0]
     st.session_state["station_select"] = current_station_code
 
-station_col, variable_col, interval_col = st.columns([1.4, 1.25, 1])
+station_col, variable_col, interval_col = st.columns([1.2, 1.35, 1])
 with station_col:
     selected_station_code = st.selectbox(
         "Estação",
         options=station_keys,
-        format_func=lambda code: label_to_station.get(code, code),
+        format_func=lambda code: station_labels.get(code, code),
         key="station_select",
         on_change=reset_variable,
     )
 selected_station = next(item for item in stations if item["estacao"] == selected_station_code)
 options = variable_choices(selected_station, variables)
 if not options:
-    st.warning("A API não informou variáveis para esta estação.")
+    st.info("Ainda não há medidas disponíveis para esta estação.")
     st.stop()
 option_names = [item["name"] for item in options]
 current_variable = st.session_state.get("variable_select")
@@ -432,53 +573,60 @@ if current_variable not in option_names:
     st.session_state["variable_select"] = current_variable
 with variable_col:
     selected_variable = st.selectbox(
-        "Variável meteorológica",
+        "Medida",
         options=option_names,
         format_func=lambda name: next(
-            (f"{item['label']} ({item['unit']})" if item["unit"] else item["label"])
+            (
+                f"{friendly_variable_label(item)} ({item['unit']})"
+                if item["unit"]
+                else friendly_variable_label(item)
+            )
             for item in options
             if item["name"] == name
         ),
         key="variable_select",
     )
 selected_variable_info = next(item for item in options if item["name"] == selected_variable)
+selected_variable_label = friendly_variable_label(selected_variable_info)
 interval_names = {"hora": "Por hora", "dia": "Por dia", "mes": "Por mês"}
 with interval_col:
     selected_interval = st.selectbox(
-        "Agregação",
+        "Ver dados por",
         options=list(interval_names),
         format_func=lambda value: interval_names[value],
         index=1,
         key="interval_select",
     )
 
-period_col, period_help = st.columns([1.4, 1])
-with period_col:
-    default_end = date.today()
-    default_start = default_end - timedelta(days=7)
-    selected_period = st.date_input(
-        "Período",
-        value=(default_start, default_end),
+default_end = date.today()
+default_start = default_end - timedelta(days=7)
+start_date_col, end_date_col, period_help = st.columns([1, 1, 1])
+with start_date_col:
+    start_date = st.date_input(
+        "Data inicial",
+        value=default_start,
         max_value=default_end,
         format="DD/MM/YYYY",
-        key="period_range",
+        key="start_date",
+    )
+with end_date_col:
+    end_date = st.date_input(
+        "Data final",
+        value=default_end,
+        max_value=default_end,
+        format="DD/MM/YYYY",
+        key="end_date",
     )
 with period_help:
-    st.caption("Os horários são enviados à API no fuso UTC−3. Consultas longas usam `/medicoes/agregado`.")
-
-if isinstance(selected_period, tuple) and len(selected_period) == 2:
-    start_date, end_date = selected_period
-elif isinstance(selected_period, tuple) and len(selected_period) == 1:
-    start_date, end_date = selected_period[0], selected_period[0]
-else:
-    start_date = end_date = selected_period
+    st.caption("Os horários seguem o fuso local de Ijuí.")
 
 if start_date > end_date:
-    st.error("A data inicial deve ser anterior ou igual à data final.")
+    st.error("A data final precisa ser igual ou posterior à data inicial.")
     st.stop()
 
+series_error: str | None = None
 try:
-    with st.spinner("Consultando as medições para este período…"):
+    with st.spinner("Buscando as medições…"):
         series, strategy, raw_total = cached_series(
             api_base_url,
             selected_station_code,
@@ -491,7 +639,8 @@ except WeatherApiError as exc:
     series = pd.DataFrame()
     strategy = ""
     raw_total = None
-    st.error(f"Não foi possível carregar a série temporal: {exc}")
+    series_error = str(exc)
+    st.error("Não foi possível carregar as medições. Tente atualizar ou escolha outro período.")
 
 latest: dict[str, Any] | None = None
 latest_error: str | None = None
@@ -501,45 +650,63 @@ except WeatherApiError as exc:
     latest_error = str(exc)
 
 unit = str(latest.get("unidade") or selected_variable_info["unit"] or "") if latest else str(selected_variable_info["unit"] or "")
+if series_error or latest_error:
+    with st.expander("Detalhes para a equipe de suporte"):
+        if series_error:
+            st.write(f"**Histórico:** {series_error}")
+        if latest_error:
+            st.write(f"**Medida mais recente:** {latest_error}")
+
 left_chart, right_latest = st.columns([1.7, 1], gap="large")
 with left_chart:
-    st.subheader("Série temporal")
-    st.caption(f"{selected_station['nome']} · {selected_variable_info['label']} · {interval_names[selected_interval]} · {strategy or 'API DEMEI'}")
+    st.header("Histórico da medida")
+    st.caption(
+        f"{station_labels[selected_station_code]} · {selected_variable_label} · "
+        f"{interval_names[selected_interval].lower()}"
+    )
     if series.empty:
-        st.info("Não há dados para este filtro no período selecionado.")
+        st.info("Não encontramos medições para estas opções e datas. Experimente outro período.")
     else:
         st.plotly_chart(
-            make_series_chart(series, f"{selected_variable_info['label']} · {interval_names[selected_interval].lower()}", unit),
+            make_series_chart(series, f"{selected_variable_label} · {interval_names[selected_interval].lower()}", unit),
             use_container_width=True,
             theme=None,
             key="weather_series_chart",
+            config={"displayModeBar": False},
+            alt=(
+                f"Gráfico do histórico de {selected_variable_label.lower()} "
+                f"na estação {station_labels[selected_station_code]}, "
+                f"{interval_names[selected_interval].lower()}, "
+                f"de {start_date.strftime('%d/%m/%Y')} a {end_date.strftime('%d/%m/%Y')}."
+            ),
         )
         if strategy.startswith("Medições pontuais"):
-            preferred_columns = ("timestamp", "valor", "unidade", "fonte", "tipo_dado")
+            preferred_columns = ("timestamp", "valor")
         else:
-            preferred_columns = ("timestamp", "media", "minimo", "maximo", "soma", "quantidade", "unidade")
+            preferred_columns = ("timestamp", "media", "minimo", "maximo")
         selectable_columns = available_series_columns(series.columns)
         default_columns = [column for column in preferred_columns if column in selectable_columns]
         column_labels = {
             "timestamp": "Data e hora",
-            "valor": "Valor",
+            "valor": "Medida",
             "media": "Média",
             "minimo": "Mínimo",
             "maximo": "Máximo",
-            "soma": "Soma",
-            "quantidade": "Quantidade de registros",
+            "soma": "Total",
+            "quantidade": "Quantidade de medições",
             "unidade": "Unidade",
-            "fonte": "Fonte",
-            "tipo_dado": "Tipo de dado",
+            "fonte": "Origem dos dados",
+            "tipo_dado": "Como o dado foi obtido",
         }
-        selected_columns = st.multiselect(
-            "Colunas da tabela de série",
-            options=selectable_columns,
-            default=default_columns,
-            format_func=lambda column: column_labels.get(column, column),
-            key="series_table_columns",
-            help="Selecione as medidas e informações que deseja ver e incluir no CSV. Os identificadores da estação e da variável permanecem na tabela.",
-        )
+        with st.expander("Personalizar tabela e baixar dados"):
+            selected_columns = st.multiselect(
+                "Informações da tabela",
+                options=selectable_columns,
+                default=default_columns,
+                format_func=lambda column: column_labels.get(column, column),
+                key="series_table_columns",
+                help="Escolha quais informações deseja exibir e incluir no arquivo baixado.",
+            )
         selected_rows = series[selected_columns].copy()
         selected_rows["estacao"] = selected_station_code
         selected_rows["variavel"] = selected_variable
@@ -556,142 +723,179 @@ with left_chart:
                 "soma": "Soma",
                 "quantidade_registros": "Quantidade de registros",
                 "unidade": "Unidade",
-                "fonte": "Fonte",
-                "tipo_dado": "Tipo de dado",
-                "codigo_estacao": "Código da estação",
+                "fonte": "Origem dos dados",
+                "tipo_dado": "Como o dado foi obtido",
+                "codigo_estacao": "Identificador da estação",
                 "estacao_nome": "Estação",
-                "codigo_variavel": "Código da variável",
+                "codigo_variavel": "Identificador da medida",
                 "variavel_nome": "Variável",
             },
             inplace=True,
         )
-        table_col, download_col = st.columns([3, 1])
-        with table_col:
-            st.markdown(f"**Tabela da série** · {len(table):,} linhas".replace(",", "."))
-        with download_col:
+        with st.expander("Baixar esta tabela"):
             csv_name = f"serie_{safe_filename(selected_station_code)}_{safe_filename(selected_variable)}_{start_date}_{end_date}.csv"
             st.download_button(
-                "Baixar CSV",
+                "Baixar tabela (.CSV)",
                 data=csv_bytes(table),
                 file_name=csv_name,
                 mime="text/csv",
                 key="download_series_csv",
                 use_container_width=True,
             )
-        st.dataframe(table, use_container_width=True, hide_index=True, height=260)
+        with st.expander(f"Ver medições em tabela · {len(table):,} medições".replace(",", ".")):
+            visible_table = table.drop(
+                columns=["Identificador da estação", "Identificador da medida"],
+                errors="ignore",
+            ).head(100).copy()
+            if "Variável" in visible_table:
+                visible_table["Variável"] = selected_variable_label
+            for column in ("Valor", "Média", "Mínimo", "Máximo", "Soma"):
+                if column in visible_table:
+                    visible_table[column] = visible_table[column].map(
+                        lambda value: display_number(value, 2) if pd.notna(value) else "—"
+                    )
+            if "Quantidade de registros" in visible_table:
+                visible_table["Quantidade de registros"] = visible_table["Quantidade de registros"].map(
+                    lambda value: display_number(value, 0) if pd.notna(value) else "—"
+                )
+            st.table(visible_table)
+            st.caption("Valores arredondados para leitura; o arquivo CSV mantém a precisão recebida.")
+            if len(table) > len(visible_table):
+                st.caption(
+                    f"Exibindo as primeiras {len(visible_table)} medições. "
+                    "Baixe o arquivo CSV para consultar a série completa."
+                )
         if raw_total is not None and raw_total > 5_000:
-            st.caption("A série bruta excedeu o limite seguro de 5.000 medições; por isso, o gráfico e o CSV usam os dados agregados pela API.")
+            st.caption("Para este período, os valores são apresentados de forma resumida.")
 with right_latest:
-    st.subheader("Última leitura")
-    st.caption("Consultada em `/medicoes/ultima`")
+    st.header("Medida mais recente")
     if latest_error:
-        st.error(latest_error)
+        st.error("Não foi possível consultar a medida mais recente.")
     elif latest is None:
-        st.info("Nenhuma medição recente disponível para esta combinação.")
+        st.info("Ainda não há uma medida disponível para esta estação e escolha.")
     else:
         latest_value = latest.get("valor")
         if latest_value is None:
-            st.metric(selected_variable_info["label"], "Sem valor")
+            st.metric(selected_variable_label, "Sem valor")
         else:
             st.metric(
-                f"{selected_variable_info['label']} · {latest.get('unidade') or unit}".strip(" ·"),
+                f"{selected_variable_label} · {latest.get('unidade') or unit}".strip(" ·"),
                 display_number(latest_value, 2),
             )
         st.write(f"**Estação:** {selected_station['nome']}")
-        st.write(f"**Data/hora:** {display_date(latest.get('timestamp'))}")
+        st.write(f"**Registrada em:** {display_date(latest.get('timestamp'))}")
         freshness, is_fresh = measurement_freshness(latest.get("timestamp"))
         if is_fresh is True:
             st.success(freshness)
         elif is_fresh is False:
-            st.warning(f"{freshness}. Esta leitura pode estar desatualizada.")
+            st.warning(f"{freshness}. Confira a data antes de usar este valor.")
         else:
             st.info(freshness)
-        st.write(f"**Origem:** {latest.get('fonte') or '—'}")
-        st.write(f"**Tipo de dado:** {latest.get('tipo_dado') or '—'}")
-        latest_frame = pd.DataFrame([latest])
-        st.download_button(
-            "Baixar última leitura (CSV)",
-            data=csv_bytes(latest_frame),
-            file_name=f"ultima_leitura_{safe_filename(selected_station_code)}_{safe_filename(selected_variable)}.csv",
-            mime="text/csv",
-            key="download_latest_csv",
-            use_container_width=True,
-        )
+        with st.expander("Detalhes desta medida"):
+            st.write(f"**Origem dos dados:** {latest.get('fonte') or 'Não informada'}")
+            st.write(f"**Como foi obtida:** {friendly_measure_type(latest.get('tipo_dado'))}")
+            latest_frame = pd.DataFrame([latest])
+            st.download_button(
+                "Baixar medida (.CSV)",
+                data=csv_bytes(latest_frame),
+                file_name=f"medida_mais_recente_{safe_filename(selected_station_code)}_{safe_filename(selected_variable)}.csv",
+                mime="text/csv",
+                key="download_latest_csv",
+                use_container_width=True,
+            )
 
 st.divider()
-map_col, variables_col = st.columns([1.35, 1], gap="large")
-with map_col:
-    st.subheader("Estações no território")
-    st.caption("Localização conforme latitude e longitude informadas pela API.")
-    station_map = make_station_map(stations)
-    if station_map is None:
-        st.info("Não há coordenadas geográficas disponíveis para mostrar no mapa.")
-    else:
-        st_folium(
-            station_map,
-            height=420,
-            use_container_width=True,
-            returned_objects=[],
-            key="station_map",
-        )
-        location_rows = [
+st.header("Estações meteorológicas")
+st.caption("As estações estão marcadas no mapa; os nomes também são apresentados em texto.")
+st.write("Estações no mapa: " + "; ".join(str(item["nome"]) for item in stations))
+station_map = make_station_map(stations)
+if station_map is None:
+    st.info("Ainda não há localização disponível para mostrar no mapa.")
+else:
+    st_folium(
+        station_map,
+        height=390,
+        use_container_width=True,
+        returned_objects=[],
+        key="station_map",
+    )
+    with st.expander("Ver coordenadas e baixar localizações"):
+        coordinates = [
             {
                 "Estação": item["nome"],
-                "Código": item["estacao"],
                 "Latitude": item["latitude"],
                 "Longitude": item["longitude"],
                 "Altitude (m)": item["altitude"],
-                "Fonte": item["fonte"],
             }
             for item in stations
         ]
-        location_frame = pd.DataFrame(location_rows)
+        st.table(pd.DataFrame(coordinates))
         st.download_button(
-            "Baixar localizações (CSV)",
-            data=csv_bytes(location_frame),
+            "Baixar localizações (.CSV)",
+            data=csv_bytes(pd.DataFrame(coordinates)),
             file_name="estacoes_meteorologicas_ijui.csv",
             mime="text/csv",
             key="download_stations_csv",
         )
-with variables_col:
-    st.subheader("Variáveis disponíveis")
+
+st.divider()
+with st.expander("Sobre as medidas e o histórico de dados"):
+    st.header("Medidas e histórico disponíveis")
+    st.subheader("O que cada medida significa")
     if variables:
         variable_frame = pd.DataFrame(
-            [{"Variável": item["label"], "Código": item["name"], "Unidade": item["unit"] or "—"} for item in variables]
-        )
-        st.dataframe(variable_frame, use_container_width=True, hide_index=True, height=320)
+            [
+                {"Medida": friendly_variable_label(item), "Unidade": item["unit"] or "Não informada"}
+                for item in variables
+            ]
+        ).drop_duplicates()
+        st.table(variable_frame)
     else:
-        st.info("A API não retornou metadados de variáveis.")
+        st.info("A lista de medidas não está disponível no momento.")
+
+    st.subheader("Datas disponíveis por estação")
+    if coverage_error:
+        st.warning("Não foi possível carregar as datas disponíveis neste momento.")
+    elif coverage.empty:
+        st.info("Ainda não há informações sobre as datas disponíveis.")
+    else:
+        station_lookup = {item["estacao"]: item["nome"] for item in stations}
+        variable_lookup = {
+            item["name"]: friendly_variable_label(item)
+            for item in variables
+        }
+        visible_coverage = coverage.drop(columns=["_original"], errors="ignore").copy()
+        visible_coverage["estacao"] = visible_coverage["estacao"].map(station_lookup).fillna(visible_coverage["estacao"])
+        visible_coverage["variavel"] = visible_coverage["variavel"].map(variable_lookup).fillna(visible_coverage["variavel"])
+        visible_coverage.rename(
+            columns={
+                "estacao": "Estação",
+                "variavel": "Medida",
+                "inicio": "Primeira data",
+                "fim": "Data mais recente",
+                "registros": "Número de medições",
+            },
+            inplace=True,
+        )
+        visible_coverage = visible_coverage[
+            [
+                column
+                for column in ("Estação", "Medida", "Primeira data", "Data mais recente", "Número de medições")
+                if column in visible_coverage
+            ]
+        ]
+        for column in ("Primeira data", "Data mais recente"):
+            if column in visible_coverage:
+                parsed = pd.to_datetime(visible_coverage[column], errors="coerce")
+                visible_coverage[column] = parsed.dt.strftime("%d/%m/%Y").fillna(visible_coverage[column].astype(str))
+        st.table(visible_coverage)
+        st.download_button(
+            "Baixar histórico (.CSV)",
+            data=csv_bytes(visible_coverage),
+            file_name="historico_dados_meteorologicos.csv",
+            mime="text/csv",
+            key="download_coverage_csv",
+        )
 
 st.divider()
-st.subheader("Cobertura dos dados")
-st.caption("Períodos e contagem de registros por estação e variável, conforme `/cobertura`.")
-if coverage_error:
-    st.warning(coverage_error)
-elif coverage.empty:
-    st.info("A API não retornou combinações de cobertura para mostrar.")
-else:
-    station_lookup = {item["estacao"]: item["nome"] for item in stations}
-    variable_lookup = {item["name"]: item["label"] for item in variables}
-    visible_coverage = coverage.drop(columns=["_original"], errors="ignore").copy()
-    visible_coverage["estacao"] = visible_coverage["estacao"].map(station_lookup).fillna(visible_coverage["estacao"])
-    visible_coverage["variavel"] = visible_coverage["variavel"].map(variable_lookup).fillna(visible_coverage["variavel"])
-    visible_coverage.rename(
-        columns={"estacao": "Estação", "variavel": "Variável", "inicio": "Início", "fim": "Fim", "registros": "Registros"},
-        inplace=True,
-    )
-    for column in ("Início", "Fim"):
-        if column in visible_coverage:
-            parsed = pd.to_datetime(visible_coverage[column], errors="coerce")
-            visible_coverage[column] = parsed.dt.strftime("%d/%m/%Y").fillna(visible_coverage[column].astype(str))
-    st.dataframe(visible_coverage, use_container_width=True, hide_index=True)
-    st.download_button(
-        "Baixar cobertura (CSV)",
-        data=csv_bytes(visible_coverage),
-        file_name="cobertura_dados_meteorologicos.csv",
-        mime="text/csv",
-        key="download_coverage_csv",
-    )
-
-st.divider()
-st.caption("Fonte: API de Dados Meteorológicos DEMEI · Ijuí, Rio Grande do Sul · O painel não preenche lacunas com dados simulados.")
+st.caption("Dados meteorológicos de Ijuí, Rio Grande do Sul. As informações são mostradas conforme recebidas das fontes de medição.")
