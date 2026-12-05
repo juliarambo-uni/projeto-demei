@@ -4,11 +4,15 @@ Aplicação feita em **Python + Streamlit**, preparada para execução em Docker
 
 A interface apresenta o estado do serviço, estações ativas, variáveis e unidades, cobertura do banco, última medição, série temporal com filtros, mapa interativo e downloads CSV da série, da última leitura, da cobertura e das localizações das estações. O fundo do mapa usa tiles padrão do OpenStreetMap, sem chave de API, com atribuição visível aos colaboradores do OSM; os tiles requerem internet e são carregados conforme a visualização interativa.
 
+O painel usa rótulos em linguagem simples, texto com contraste reforçado, fonte maior e indicação visível de foco do teclado. O gráfico tem uma descrição textual, e os nomes das estações também aparecem fora do mapa. As configurações técnicas ficam recolhidas na barra lateral; as opções avançadas da tabela, detalhes da leitura e informações do histórico também ficam em áreas expansíveis para manter a consulta principal objetiva. Tabelas largas podem ser percorridas com as setas do teclado. As barras de ferramentas em inglês do gráfico e das tabelas ficam ocultas; os comandos necessários para personalizar e baixar dados permanecem disponíveis em português.
+
+O painel atualiza automaticamente a cada cinco minutos; a pessoa usuária pode pausar essa atualização no controle **Atualização automática** ou atualizar manualmente. A medida mais recente mostra há quanto tempo foi registrada e exibe um aviso em tom de atenção quando tem mais de três horas; atualizar o painel não cria medições novas, que dependem da disponibilidade e da frequência de coleta de cada fonte.
+
 ## Executar com Docker Compose
 
 1. Instale e inicie o Docker Desktop (Windows/macOS) ou Docker Engine com o plugin Docker Compose (Linux).
-2. Na raiz do repositório, copie o arquivo `.env.example` para `.env` e edite `WEATHER_API_BASE_URL`.
-3. Ainda na raiz do repositório, execute:
+2. No diretório `dashboard_diovana`, copie `.env.example` para `.env`.
+3. Nesse diretório, execute:
 
    ```bash
    docker compose up --build
@@ -33,14 +37,14 @@ A porta local pode ser alterada por `DASHBOARD_PORT` no arquivo `.env`.
 
 Os controles filtram estação, variável, período e intervalo (`hora`, `dia` ou `mês`). As séries usam `/medicoes/agregado` por padrão. Só uma série horária com até dois dias tenta `/medicoes`, limitada a 5.000 registros. Se a resposta informar mais registros que esse limite, a aplicação troca para `/medicoes/agregado`. Assim, a interface não tenta carregar um ano inteiro de medições brutas.
 
-O gráfico usa valor/média e, quando retornados pela API, desenha a faixa de mínimo e máximo. Os meses aparecem em português, com abreviações em minúsculas. Use **Colunas da tabela de série** para revelar ou ocultar campos disponíveis; o CSV contém as mesmas colunas selecionadas na tabela. Os arquivos CSV são codificados em UTF-8 com BOM e separados por `;` para facilitar a abertura no Excel configurado para português (Brasil).
+O gráfico usa valor/média e, quando retornados pela API, desenha a faixa de mínimo e máximo. Os meses aparecem em português, com abreviações em minúsculas. Em **Personalizar tabela e baixar dados**, escolha as informações que deseja exibir; o CSV contém as mesmas colunas selecionadas na tabela. Os arquivos CSV são codificados em UTF-8 com BOM e separados por `;` para facilitar a abertura no Excel configurado para português (Brasil).
 
 ## Executar sem Docker (opcional)
 
 Requer Python 3.12+.
 
 ```bash
-cd streamlit_app
+cd dashboard_diovana
 python -m venv .venv
 # Linux/macOS:
 source .venv/bin/activate
@@ -59,8 +63,8 @@ Ao executar sem Docker, configure `WEATHER_API_BASE_URL` no ambiente do processo
 Os testes unitários não chamam a API nem usam medições simuladas como dados do dashboard:
 
 ```bash
-cd streamlit_app
-python -m unittest discover -s tests -v
+cd dashboard_diovana
+python -m unittest discover -s . -p "test*.py" -v
 ```
 
 ## Arquivos
@@ -69,6 +73,16 @@ python -m unittest discover -s tests -v
 - `chart_utils.py`: abreviações dos meses em português e seleção de colunas de série.
 - `weather_api.py`: cliente HTTP, normalização do OpenAPI e regras de consulta/exportação.
 - `requirements.txt`: dependências Python.
-- `../Dockerfile` e `../docker-compose.yml`: imagem Python e orquestração local.
-- `.streamlit/config.toml`: tema e parâmetros do Streamlit.
-- `tests/`: testes unitários sem acesso externo.
+- `Dockerfile` e `docker-compose.yml`: imagem Python e execução isolada do dashboard.
+- `config.toml`: tema e parâmetros do Streamlit.
+- `test_chart_utils.py` e `test_weather_api.py`: testes unitários sem acesso externo.
+
+Para executar API, MongoDB, coletores e dashboard juntos, use o Compose de
+`BD_api_matheus` a partir da raiz do repositório:
+
+```bash
+docker compose -f BD_api_matheus/docker-compose.yml up --build
+```
+
+Esse Compose cadastra as estações do arquivo `BD_api_matheus/estacoes.csv`
+antes de iniciar a API e configura o dashboard para consultar `http://api:8000`.

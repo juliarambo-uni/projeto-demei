@@ -1,5 +1,5 @@
 import unittest
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 
 import pandas as pd
 from unittest.mock import patch
@@ -13,6 +13,7 @@ from weather_api import (
     normalize_variables,
     should_use_raw_measurements,
     load_time_series,
+    measurement_freshness,
     validate_base_url,
 )
 
@@ -107,6 +108,24 @@ class WeatherApiTests(unittest.TestCase):
         start, end = date_range_to_api(date(2026, 11, 3), date(2026, 11, 3))
         self.assertTrue(start.endswith("-03:00"))
         self.assertEqual(end, "2026-11-03T23:59:59-03:00")
+
+    def test_measurement_freshness_uses_three_hour_threshold(self):
+        now = datetime(2026, 1, 1, 12, tzinfo=timezone.utc)
+        fresh = measurement_freshness("2026-01-01T09:00:00Z", now)
+        stale = measurement_freshness("2026-01-01T08:59:00Z", now)
+        self.assertEqual(fresh, ("Registrada há 3 h", True))
+        self.assertEqual(stale, ("Registrada há 3 h 1 min", False))
+
+    def test_measurement_freshness_reports_invalid_and_future_timestamps(self):
+        now = datetime(2026, 1, 1, 12, tzinfo=timezone.utc)
+        self.assertEqual(
+            measurement_freshness("not a timestamp", now),
+            ("Horário da medição indisponível", None),
+        )
+        self.assertEqual(
+            measurement_freshness("2026-01-01T12:01:00Z", now),
+            ("Horário da medição no futuro; verifique a fonte", False),
+        )
 
     def test_csv_download_has_excel_bom_and_semicolon_separator(self):
         content = csv_bytes(pd.DataFrame([{"valor": 1.5, "estacao": "Ijuí"}]))

@@ -306,6 +306,43 @@ def load_latest(base_url: str, station: str, variable: str) -> dict[str, Any] | 
     return payload
 
 
+def measurement_freshness(
+    timestamp: Any,
+    now: datetime | None = None,
+    stale_after: timedelta = timedelta(hours=3),
+) -> tuple[str, bool | None]:
+    parsed = pd.to_datetime(timestamp, errors="coerce", utc=True)
+    if pd.isna(parsed):
+        return "Horário da medição indisponível", None
+
+    current = pd.Timestamp(now or datetime.now(timezone.utc))
+    if current.tzinfo is None:
+        current = current.tz_localize(timezone.utc)
+    else:
+        current = current.tz_convert(timezone.utc)
+    age = current - parsed
+    if age < pd.Timedelta(0):
+        return "Horário da medição no futuro; verifique a fonte", False
+
+    segundos = int(age.total_seconds())
+    if segundos < 60:
+        texto = "Registrada agora"
+    elif segundos < 3600:
+        texto = f"Registrada há {segundos // 60} min"
+    elif segundos < 86400:
+        horas, minutos = divmod(segundos // 60, 60)
+        texto = f"Registrada há {horas} h"
+        if minutos:
+            texto += f" {minutos} min"
+    else:
+        dias, restante = divmod(segundos, 86400)
+        horas = restante // 3600
+        texto = f"Registrada há {dias} dia" + ("" if dias == 1 else "s")
+        if horas:
+            texto += f" e {horas} h"
+    return texto, age <= pd.Timedelta(stale_after)
+
+
 def csv_bytes(frame: pd.DataFrame) -> bytes:
     """Gera CSV com BOM e separador local para abrir corretamente no Excel pt-BR."""
     return frame.to_csv(index=False, sep=";", decimal=",", encoding="utf-8-sig").encode("utf-8-sig")

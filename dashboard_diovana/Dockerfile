@@ -10,14 +10,21 @@ WORKDIR /app
 
 RUN addgroup --system streamlit && adduser --system --ingroup streamlit streamlit
 
-COPY streamlit_app/requirements.txt ./requirements.txt
+RUN mkdir -p /home/streamlit/.streamlit
+
+COPY config.toml /home/streamlit/.streamlit/config.toml
+
+COPY requirements.txt ./requirements.txt
+
 RUN python -m pip install --upgrade pip && \
     python -m pip install -r requirements.txt
 
-COPY streamlit_app/app.py streamlit_app/weather_api.py streamlit_app/chart_utils.py ./
-COPY streamlit_app/.streamlit ./.streamlit
+COPY app.py weather_api.py chart_utils.py ./
+
+RUN chown -R streamlit:streamlit /home/streamlit /app
 
 USER streamlit
+
 EXPOSE 8501
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
