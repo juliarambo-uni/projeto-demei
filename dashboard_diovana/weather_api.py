@@ -54,7 +54,7 @@ def get_json(
             timeout=timeout,
         )
     except requests.Timeout as exc:
-        raise WeatherApiError("A API demou demais para responder. Tente novamente.") from exc
+        raise WeatherApiError("A API demorou demais para responder. Tente novamente.") from exc
     except requests.RequestException as exc:
         raise WeatherApiError(
             "Não foi possível alcançar a API. Confira a URL e a rede disponível para o container."
@@ -159,7 +159,7 @@ def normalize_variables(payload: Any) -> list[dict[str, str]]:
 
 def normalize_coverage(payload: Any) -> pd.DataFrame:
     rows: list[dict[str, Any]] = []
-  start_candidates = (
+    start_candidates = (
         "inicio", "data_inicio", "data_inicial", "primeiro", "primeira",
         "primeira_data", "primeira_medicao", "primeiro_registro", "minimo",
         "minima", "data_min", "data_minima", "min_timestamp", "timestamp_inicio",
