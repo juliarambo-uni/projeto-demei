@@ -12,7 +12,7 @@ RUN addgroup --system streamlit && adduser --system --ingroup streamlit streamli
 
 RUN mkdir -p /home/streamlit/.streamlit
 
-COPY config.toml /home/streamlit/.streamlit/config.toml
+COPY .streamlit/config.toml /home/streamlit/.streamlit/config.toml
 
 COPY requirements.txt ./requirements.txt
 
