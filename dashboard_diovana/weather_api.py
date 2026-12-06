@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-import re
 import json
+import re
 import unicodedata
 from datetime import date, datetime, time, timedelta, timezone
 from typing import Any
@@ -54,7 +54,7 @@ def get_json(
             timeout=timeout,
         )
     except requests.Timeout as exc:
-        raise WeatherApiError("A API demorou demais para responder. Tente novamente.") from exc
+        raise WeatherApiError("A API demou demais para responder. Tente novamente.") from exc
     except requests.RequestException as exc:
         raise WeatherApiError(
             "Não foi possível alcançar a API. Confira a URL e a rede disponível para o container."
@@ -159,13 +159,25 @@ def normalize_variables(payload: Any) -> list[dict[str, str]]:
 
 def normalize_coverage(payload: Any) -> pd.DataFrame:
     rows: list[dict[str, Any]] = []
+    start_candidates = (
+        "inicio", "data_inicio", "data_inicial", "primeira", "primeira_data",
+        "primeira_medicao", "primeiro_registro", "minimo", "minima",
+        "data_min", "data_minima", "min_timestamp", "timestamp_inicio",
+        "desde", "start", "first",
+    )
+    end_candidates = (
+        "fim", "data_fim", "data_final", "ultima", "ultima_data",
+        "ultima_medicao", "ultimo_registro", "maximo", "maxima",
+        "data_max", "data_maxima", "max_timestamp", "timestamp_fim",
+        "ate", "end", "last",
+    )
     known_keys = {
         _ascii_key(key)
         for key in (
             "estacao", "codigo_estacao", "station", "estacao_codigo",
             "variavel", "nome_variavel", "variable",
-            "inicio", "data_inicio", "primeira", "minimo", "desde",
-            "fim", "data_fim", "ultima", "maximo", "ate",
+            *start_candidates,
+            *end_candidates,
             "quantidade", "total", "contagem", "registros", "count",
         )
     }
@@ -173,11 +185,20 @@ def normalize_coverage(payload: Any) -> pd.DataFrame:
         if not isinstance(row, dict):
             continue
         count = _number(_pick(row, ("quantidade", "total", "contagem", "registros", "count")))
+        inicio = _pick(row, start_candidates, "")
+        fim = _pick(row, end_candidates, "")
+
+        if not inicio or not fim:
+            nested = _pick(row, ("periodo", "datas", "intervalo", "range"))
+            if isinstance(nested, dict):
+                inicio = inicio or _pick(nested, start_candidates, "")
+                fim = fim or _pick(nested, end_candidates, "")
+
         normalized_row: dict[str, Any] = {
             "estacao": _pick(row, ("estacao", "codigo_estacao", "station", "estacao_codigo"), ""),
             "variavel": _pick(row, ("variavel", "nome_variavel", "variable"), ""),
-            "inicio": _pick(row, ("inicio", "data_inicio", "primeira", "minimo", "desde"), ""),
-            "fim": _pick(row, ("fim", "data_fim", "ultima", "maximo", "ate"), ""),
+            "inicio": inicio,
+            "fim": fim,
             "registros": int(count) if count is not None else None,
         }
         # /cobertura usa additionalProperties no OpenAPI; mantenha colunas do provedor
@@ -190,6 +211,50 @@ def normalize_coverage(payload: Any) -> pd.DataFrame:
             normalized_row[f"API: {key}"] = value
         rows.append(normalized_row)
     return pd.DataFrame(rows)
+
+
+def _parse_coverage_date(value: Any) -> date | None:
+    if value in (None, ""):
+        return None
+    text = str(value).strip()
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
+        parsed = pd.to_datetime(text, format="%Y-%m-%d", errors="coerce")
+        return parsed.date() if pd.notna(parsed) else None
+    if re.fullmatch(r"\d{2}/\d{2}/\d{4}", text):
+        parsed = pd.to_datetime(text, format="%d/%m/%Y", errors="coerce")
+        return parsed.date() if pd.notna(parsed) else None
+    parsed = pd.to_datetime(text, errors="coerce", utc=True)
+    if pd.isna(parsed):
+        return None
+    return parsed.tz_convert(BRAZIL_TZ).date()
+
+
+def coverage_date_bounds(
+    coverage: pd.DataFrame,
+    station: str,
+    variable: str,
+) -> tuple[date | None, date | None]:
+    """Retorna (primeira_data, ultima_data) disponíveis para uma estação e variável."""
+    if coverage.empty or not {"estacao", "variavel"}.issubset(coverage.columns):
+        return None, None
+    matches = coverage[
+        (coverage["estacao"].astype(str).str.casefold() == station.casefold())
+        & (coverage["variavel"].astype(str).str.casefold() == variable.casefold())
+    ]
+    if matches.empty:
+        return None, None
+    row = matches.iloc[0]
+    return _parse_coverage_date(row.get("inicio")), _parse_coverage_date(row.get("fim"))
+
+
+def wind_direction_cardinal(degrees: Any) -> str:
+    """Converte direção do vento em graus (0-360) para ponto cardeal em português."""
+    value = _number(degrees)
+    if value is None:
+        return ""
+    directions = ("Norte", "Nordeste", "Leste", "Sudeste", "Sul", "Sudoeste", "Oeste", "Noroeste")
+    index = int(((value % 360) + 22.5) // 45) % 8
+    return directions[index]
 
 
 def normalize_measurements(payload: Any) -> pd.DataFrame:
@@ -269,7 +334,6 @@ def load_time_series(
             total = len(records)
         if total <= RAW_QUERY_LIMIT:
             return records, "Medições pontuais (dados brutos, até 5.000 registros)", total
-        # Um recorte curto ainda pode ter taxa de leitura alta: reduz a carga usando a agregação.
         raw_total = total
 
     aggregate_payload = get_json(
