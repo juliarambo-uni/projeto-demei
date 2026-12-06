@@ -38,5 +38,6 @@ jobs:
           MONGO_URI: ${{ secrets.MONGO_URI }}
           MONGO_DB: ${{ secrets.MONGO_DB || 'demei' }}
           OPENMETEO_MAX_BACKFILL_DAYS: "60"
+          OPENMETEO_RAW_DIR: ${{ runner.temp }}/dados_brutos
         run: |
           python coleta_OpenMeteo_Murilo/open_meteo_worker.py --once
