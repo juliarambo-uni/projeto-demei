@@ -139,7 +139,7 @@ def coletar_e_gravar(medicoes) -> bool:
     inicio, fim = periodo
     horas = (fim - inicio).total_seconds() / 3600
     LOGGER.info("Coletando GAIC desde %s (UTC)", inicio.isoformat())
-    resultado = obter_dados_gaic(horas=horas)
+    resultado = obter_dados_gaic(horas=horas, salvar=False)
     documentos = preparar_documentos(resultado)
     if not documentos:
         LOGGER.warning("GAIC não retornou medições para o período solicitado")
@@ -168,29 +168,52 @@ def coletar_e_gravar(medicoes) -> bool:
     return True
 
 
+
 def main() -> None:
+    import argparse
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--once",
+        action="store_true",
+        help="Executa uma única coleta e encerra.",
+    )
+    args = parser.parse_args()
+
     logging.basicConfig(
         level=os.getenv("LOG_LEVEL", "INFO").upper(),
         format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
     )
+
     cliente = MongoClient(
         os.getenv("MONGO_URI", "mongodb://localhost:27017"),
         tz_aware=True,
         tzinfo=FUSO_UTC,
         serverSelectionTimeoutMS=5000,
     )
-    banco = cliente[os.getenv("MONGO_DB", "demei")]
-    garantir_indices(banco)
-    medicoes = banco["medicoes"]
 
-    while True:
-        try:
+    try:
+        banco = cliente[os.getenv("MONGO_DB", "demei")]
+        garantir_indices(banco)
+        medicoes = banco["medicoes"]
+
+        if args.once:
             coletar_e_gravar(medicoes)
-            espera = INTERVALO_SEGUNDOS
-        except Exception:
-            LOGGER.exception("Falha na coleta/sincronização GAIC")
-            espera = RETRY_SECONDS
-        time.sleep(max(espera, 60))
+            LOGGER.info("Execução única do GAIC concluída.")
+            return
+
+        while True:
+            try:
+                coletar_e_gravar(medicoes)
+                espera = INTERVALO_SEGUNDOS
+            except Exception:
+                LOGGER.exception("Falha na coleta/sincronização GAIC")
+                espera = RETRY_SECONDS
+
+            time.sleep(max(espera, 60))
+
+    finally:
+        cliente.close()
 
 
 if __name__ == "__main__":

@@ -1,0 +1,44 @@
+
+name: Coleta automática GAIC
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: coleta-gaic
+  cancel-in-progress: false
+
+jobs:
+  coletar:
+    name: Coletar dados da estação GAIC
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Baixar código do projeto
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependências
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r coleta_gaic/requirements.txt
+
+      - name: Executar coleta GAIC
+        env:
+          GAIC_TOKEN: ${{ secrets.GAIC_TOKEN }}
+          GAIC_LOGGER_SN: ${{ secrets.GAIC_LOGGER_SN }}
+          MONGO_URI: ${{ secrets.MONGO_URI }}
+          MONGO_DB: ${{ secrets.MONGO_DB }}
+        run: |
+          python coleta_gaic/gaic_worker.py --once
