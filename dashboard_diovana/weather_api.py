@@ -159,16 +159,16 @@ def normalize_variables(payload: Any) -> list[dict[str, str]]:
 
 def normalize_coverage(payload: Any) -> pd.DataFrame:
     rows: list[dict[str, Any]] = []
-    start_candidates = (
-        "inicio", "data_inicio", "data_inicial", "primeira", "primeira_data",
-        "primeira_medicao", "primeiro_registro", "minimo", "minima",
-        "data_min", "data_minima", "min_timestamp", "timestamp_inicio",
+  start_candidates = (
+        "inicio", "data_inicio", "data_inicial", "primeiro", "primeira",
+        "primeira_data", "primeira_medicao", "primeiro_registro", "minimo",
+        "minima", "data_min", "data_minima", "min_timestamp", "timestamp_inicio",
         "desde", "start", "first",
     )
     end_candidates = (
-        "fim", "data_fim", "data_final", "ultima", "ultima_data",
-        "ultima_medicao", "ultimo_registro", "maximo", "maxima",
-        "data_max", "data_maxima", "max_timestamp", "timestamp_fim",
+        "fim", "data_fim", "data_final", "ultimo", "ultima",
+        "ultima_data", "ultima_medicao", "ultimo_registro", "maximo",
+        "maxima", "data_max", "data_maxima", "max_timestamp", "timestamp_fim",
         "ate", "end", "last",
     )
     known_keys = {
