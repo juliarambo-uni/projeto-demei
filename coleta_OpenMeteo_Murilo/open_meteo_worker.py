@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import argparse
 import importlib.util
 import logging
 import math
@@ -151,11 +152,20 @@ def coletar_e_gravar(medicoes) -> bool:
     return True
 
 
-def main() -> None:
+def main(once: bool | None = None) -> None:
     logging.basicConfig(
         level=os.getenv("LOG_LEVEL", "INFO").upper(),
         format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
     )
+    if once is None:
+        parser = argparse.ArgumentParser(description="Worker de coleta Open-Meteo")
+        parser.add_argument(
+            "--once",
+            action="store_true",
+            help="Executa uma coleta e encerra (para tarefas agendadas)",
+        )
+        once = parser.parse_args().once
+
     cliente = MongoClient(
         os.getenv("MONGO_URI", "mongodb://localhost:27017"),
         tz_aware=True,
@@ -163,17 +173,27 @@ def main() -> None:
         serverSelectionTimeoutMS=5000,
     )
     banco = cliente[os.getenv("MONGO_DB", "demei")]
-    garantir_indices(banco)
-    medicoes = banco["medicoes"]
+    try:
+        garantir_indices(banco)
+        medicoes = banco["medicoes"]
+        if once:
+            try:
+                coletar_e_gravar(medicoes)
+            except Exception:
+                LOGGER.exception("Falha na coleta/sincronização Open-Meteo")
+                raise
+            return
 
-    while True:
-        try:
-            solicitou_coleta = coletar_e_gravar(medicoes)
-            espera = INTERVALO_SEGUNDOS if solicitou_coleta else INTERVALO_SEGUNDOS
-        except Exception:
-            LOGGER.exception("Falha na coleta/sincronização Open-Meteo")
-            espera = RETRY_SECONDS
-        time.sleep(max(espera, 60))
+        while True:
+            try:
+                coletar_e_gravar(medicoes)
+                espera = INTERVALO_SEGUNDOS
+            except Exception:
+                LOGGER.exception("Falha na coleta/sincronização Open-Meteo")
+                espera = RETRY_SECONDS
+            time.sleep(max(espera, 60))
+    finally:
+        cliente.close()
 
 
 if __name__ == "__main__":

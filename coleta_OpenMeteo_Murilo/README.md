@@ -277,6 +277,14 @@ O carimbo de data/hora evita sobrescrever coletas anteriores do mesmo período.
 
 ## 8. Usando a função em outro código do projeto
 
+### Coleta automática no GitHub Actions
+
+O projeto possui um workflow no GitHub Actions que executa a coleta automática dos dados do Open-Meteo diariamente, às 09h15 (horário de Brasília).
+
+Também é possível iniciar uma execução manual pela aba **Actions** do repositório, selecionando o workflow **Coleta automática Open-Meteo** e clicando em **Run workflow**.
+
+A coleta utiliza as variáveis `MONGO_URI` e `MONGO_DB`, configuradas nos Secrets do GitHub. O parâmetro `OPENMETEO_MAX_BACKFILL_DAYS` define o limite de dias para recuperação de dados históricos.
+
 ### Uso direto de um arquivo (script de teste, notebook)
 
 Nomes de arquivo com `+` **não podem ser importados** com `import`/`from ... import`, pois o Python interpreta `+` como operador. Duas saídas:
