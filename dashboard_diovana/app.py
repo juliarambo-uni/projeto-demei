@@ -659,9 +659,6 @@ with automatic_refresh_col:
     )
 if automatic_refresh:
     st_autorefresh(interval=300_000, key="dashboard_autorefresh")
-    st.caption("Atualização automática ativa a cada 5 minutos.")
-else:
-    st.caption("Atualização automática pausada. Clique em Atualizar para buscar novamente.")
 
 stations: list[dict[str, Any]] = []
 variables: list[dict[str, str]] = []
