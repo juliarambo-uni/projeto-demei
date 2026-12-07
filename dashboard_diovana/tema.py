@@ -74,8 +74,8 @@ a[href="#stMain"] {
 }
 
 h1, h2, h3 { color: var(--ink); letter-spacing: -.03em; }
-h1 { font-size: clamp(1.9rem, 4.4vw, 2.75rem) !important; font-weight: 800 !important; line-height: 1.08 !important; letter-spacing: -.035em !important; }
-h2 { font-size: 1.5rem !important; font-weight: 800 !important; }
+h1 { font-size: clamp(1.9rem, 4.4vw, 2.75rem) !important; font-weight: 800 !important; line-height: 1.08 !important; letter-spacing: -.035em !important; padding-top: 0 !important; }
+h2 { font-size: 1.5rem !important; font-weight: 800 !important; padding-top: 0 !important; }
 h3 { font-size: 1.25rem !important; font-weight: 700 !important; }
 p, label, [data-testid="stMarkdownContainer"] { color: var(--ink); }
 [data-testid="stCaptionContainer"] { color: var(--muted) !important; font-size: .95rem; line-height: 1.45; }
@@ -87,19 +87,20 @@ p, label, [data-testid="stMarkdownContainer"] { color: var(--ink); }
   font-size: .82rem;
   font-weight: 700;
   letter-spacing: .12em;
-  margin: 0 0 .35rem;
+  margin: 0 0 .25rem;
   font-family: "Geist Mono", ui-monospace, monospace;
 }
-.hero-subtitle { color: var(--muted); font-size: 1.08rem; line-height: 1.5; margin: .35rem 0 .6rem; }
+.hero-subtitle { color: var(--muted); font-size: 1.08rem; line-height: 1.5; margin: .25rem 0 .4rem; }
 .status-ok {
   display: inline-block;
   color: var(--ink);
   background: #e8f3e6;
   border: 1px solid #9fc79a;
   border-radius: 999px;
-  padding: .35rem .9rem;
+  padding: .38rem .95rem;
   font-size: .92rem;
   font-weight: 700;
+  white-space: nowrap;
 }
 .status-ok::before { content: "● "; color: #2f7d32; }
 .status-off {
@@ -108,31 +109,39 @@ p, label, [data-testid="stMarkdownContainer"] { color: var(--ink); }
   background: #fff0ef;
   border: 1px solid #d7a09c;
   border-radius: 999px;
-  padding: .35rem .9rem;
+  padding: .38rem .95rem;
   font-size: .92rem;
   font-weight: 700;
+  white-space: nowrap;
 }
 
-/* Cartões de vidro (.glass e .side) */
-[data-testid="stVerticalBlockBorderWrapper"],
+/* Cartão lateral (.side) sem borda dupla */
+[data-testid="stVerticalBlockBorderWrapper"] {
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
 [data-testid="stVerticalBlockBorderWrapper"] > div {
   background: var(--glass) !important;
   border: 1px solid rgba(49,87,44,.35) !important;
   border-radius: 22px !important;
   box-shadow: var(--shadow), 0 0 40px rgba(49,87,44,.12) !important;
   backdrop-filter: blur(14px);
+  padding: 1.25rem 1.3rem !important;
 }
-[data-testid="stVerticalBlockBorderWrapper"] > div { padding: 1.2rem 1.25rem; }
-[data-testid="stForm"] { border: 0; padding: 0; }
+[data-testid="stVerticalBlockBorderWrapper"] h2 {
+  margin-top: 0 !important;
+}
 
-.glass-chart-box {
-  background: var(--glass);
-  border: 1px solid var(--rim);
-  border-radius: 18px;
-  box-shadow: var(--shadow);
-  backdrop-filter: blur(14px);
-  padding: .5rem;
+/* Cartão do gráfico (.glass mais suave, igual à prévia) */
+[data-testid="stTabs"] [data-testid="stVerticalBlockBorderWrapper"] > div {
+  border: 1px solid var(--rim) !important;
+  border-radius: 18px !important;
+  box-shadow: var(--shadow) !important;
+  padding: .5rem !important;
 }
+
+[data-testid="stForm"] { border: 0; padding: 0; }
 
 .kpi-card {
   background: var(--glass);
@@ -153,8 +162,8 @@ p, label, [data-testid="stMarkdownContainer"] { color: var(--ink); }
 }
 .kpi-value { color: var(--ink); font-size: 1.45rem; font-weight: 800; margin-top: .15rem; letter-spacing: -.02em; }
 
-/* Destaque da medida mais recente igual ao .big da prévia */
-.latest-sub { color: var(--muted); font-size: .95rem; margin: .5rem 0 .15rem; }
+/* Destaque da medida mais recente (.big) */
+.latest-sub { color: var(--muted); font-size: .95rem; margin: .35rem 0 .15rem; }
 .latest-big { font-size: 2.75rem; font-weight: 800; letter-spacing: -.03em; line-height: 1.1; color: var(--ink); margin: .1rem 0 .35rem; }
 .latest-meta { color: var(--ink); font-size: 1rem; line-height: 1.55; margin: .35rem 0; }
 .trend-pill {
@@ -215,6 +224,7 @@ div.stFormSubmitButton > button:not([kind="primary"]),
   border: 1px solid rgba(36,67,35,.55) !important;
   color: var(--ink) !important;
   min-height: 2.65rem;
+  padding: .45rem 1.35rem !important;
   font-size: .96rem;
   font-weight: 700;
   border-radius: 14px;
@@ -264,7 +274,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, [role="combobox"]:fo
   outline: 3px solid var(--focus) !important;
   outline-offset: 2px !important;
 }
-hr { border-color: var(--rim); margin: 1.5rem 0; }
+hr { border-color: var(--rim); margin: .45rem 0 !important; }
 footer { visibility: hidden; }
 
 /* Entrada animada igual à prévia */
@@ -273,7 +283,7 @@ footer { visibility: hidden; }
   to { opacity: 1; transform: none; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .hero-kicker, .hero-subtitle, .kpi-card, .glass-chart-box, [data-testid="stVerticalBlockBorderWrapper"] {
+  .hero-kicker, .hero-subtitle, .kpi-card, [data-testid="stVerticalBlockBorderWrapper"] > div {
     animation: rise .6s var(--ease) both;
   }
   [data-testid="column"]:nth-child(2) .kpi-card { animation-delay: .08s; }
