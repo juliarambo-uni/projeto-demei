@@ -141,111 +141,9 @@ st.html(
     unsafe_allow_javascript=True,
 )
 
+# Visual do painel: verde-floresta do projeto, cartões de vidro, fonte Manrope e entrada animada.
 st.markdown(
-    """
-    <style>
-      :root {
-        --forest: #31572c;
-        --forest-dark: #244323;
-        --ink: #263226;
-        --muted: #505b4b;
-        --paper: #fffef9;
-        --page: #f4f3eb;
-        --border: #c8cdbf;
-        --focus: #155eef;
-      }
-      html, body, [class*="css"] { font-family: Arial, "Segoe UI", sans-serif; font-size: 17px; }
-      .stApp { background: var(--page); color: var(--ink); }
-      [data-testid="stHeader"] { background: rgba(244,243,235,.96); }
-      [data-testid="stAppDeployButton"], [data-testid="stMainMenu"] { display: none; }
-      [data-testid="stToolbar"] { pointer-events: none; }
-      [data-testid="stExpandSidebarButton"] { color: #244323 !important; opacity: 1 !important; pointer-events: auto; }
-      [data-testid="stExpandSidebarButton"] [data-testid="stIconMaterial"] { color: #244323 !important; opacity: 1 !important; }
-      a[href="#stMain"] { color: #244323 !important; background: var(--paper) !important; border: 1px solid #68745f; border-radius: 4px; padding: .25rem .5rem; }
-      [data-testid="stSidebar"] { background: #f8f7f0; border-right: 1px solid var(--border); }
-      [data-testid="stSidebar"] .block-container { padding-top: 1.3rem; }
-      .block-container { max-width: 1500px; padding-top: 1.4rem; padding-bottom: 2.5rem; }
-      h1, h2, h3 { color: #223322; letter-spacing: -.02em; }
-      h1 { color: #1d321d !important; font-size: 2.5rem !important; font-weight: 750 !important; line-height: 1.12 !important; letter-spacing: -.025em !important; }
-      h1 em { color: var(--forest); }
-      h2 { font-size: 1.5rem !important; font-weight: 700 !important; }
-      h3 { font-size: 1.25rem !important; font-weight: 700 !important; }
-      p, label, [data-testid="stMarkdownContainer"] { color: var(--ink); }
-      [data-testid="stCaptionContainer"] { color: var(--muted) !important; font-size: .96rem; line-height: 1.45; }
-      [data-testid="stWidgetLabel"] p { color: var(--ink) !important; font-size: 1rem; font-weight: 600; }
-
-      /* Garante contraste claro em expanders, seletores, campos de data e abas */
-      [data-testid="stExpander"] { border: 1px solid var(--border) !important; border-radius: 12px !important; background: var(--paper) !important; }
-      [data-testid="stExpander"] summary { background-color: var(--paper) !important; color: var(--ink) !important; border-radius: 10px; }
-      [data-testid="stExpander"] summary:hover { background-color: #edf3e7 !important; }
-      [data-testid="stExpander"] summary [data-testid="stIconMaterial"] { color: var(--forest-dark) !important; }
-      [data-testid="stDateInput"] input,
-      [data-baseweb="select"] > div,
-      [data-testid="stTextInput"] input {
-        background-color: var(--paper) !important;
-        color: var(--ink) !important;
-      }
-      [data-testid="stVerticalBlockBorderWrapper"] > div {
-        background: var(--paper);
-        border: 1px solid var(--border);
-        border-radius: 16px;
-        padding: 1.1rem 1.2rem;
-      }
-      [data-testid="stForm"] { border: 0; padding: 0; }
-
-      /* Abas limpas */
-      [data-baseweb="tab-list"] { gap: .5rem; border-bottom: 1px solid var(--border); }
-      [data-baseweb="tab"] { background: transparent !important; color: var(--muted) !important; font-weight: 600; padding: .5rem 1rem; }
-      [aria-selected="true"][data-baseweb="tab"] { color: var(--forest-dark) !important; border-bottom: 3px solid var(--forest-dark) !important; }
-
-      /* Tipografia e cartões */
-      .hero-kicker { color: var(--muted); font-size: .88rem; font-weight: 700; letter-spacing: .08em; margin: 0 0 .35rem; }
-      .hero-subtitle { color: #414c3d; font-size: 1.1rem; line-height: 1.5; margin-top: .4rem; margin-bottom: .6rem; }
-      .status-ok { display: inline-block; color: #244323; background: #edf3e7; border: 1px solid #aebfa3; border-radius: 999px; padding: .35rem .8rem; font-size: .92rem; font-weight: 700; }
-      .status-off { display: inline-block; color: #663c18; background: #fff4df; border: 1px solid #d6b77d; border-radius: 999px; padding: .35rem .8rem; font-size: .92rem; font-weight: 700; }
-      .kpi-card { background: #f8f7f0; border: 1px solid var(--border); border-radius: 12px; padding: .65rem .85rem; margin-bottom: .6rem; }
-      .kpi-label { color: var(--muted); font-size: .82rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
-      .kpi-value { color: var(--forest-dark); font-size: 1.35rem; font-weight: 700; margin-top: .15rem; }
-      .trend-pill { display: inline-block; background: #edf3e7; color: #244323; border: 1px solid #c3d3b8; border-radius: 8px; padding: .3rem .65rem; font-size: .9rem; font-weight: 600; margin: .35rem 0 .65rem; }
-
-      /* Botões */
-      div.stButton > button:not([kind="primary"]), div.stFormSubmitButton > button:not([kind="primary"]), .stDownloadButton button {
-        background: var(--paper) !important; border: 1px solid #68745f !important; color: #244323 !important; min-height: 2.65rem; font-size: .98rem;
-      }
-      div.stButton > button:not([kind="primary"]):hover, div.stFormSubmitButton > button:not([kind="primary"]):hover, .stDownloadButton button:hover {
-        background: #edf3e7 !important; border-color: #244323 !important; color: #173317 !important;
-      }
-      div.stButton > button p, div.stFormSubmitButton > button p, .stDownloadButton button p { color: inherit !important; }
-      div.stButton > button[kind="primary"], div.stFormSubmitButton > button[kind="primary"] {
-        background: #244323 !important; border-color: #244323 !important; color: #fff !important; min-height: 2.75rem; font-size: 1rem;
-      }
-      div.stButton > button[kind="primary"] p, div.stFormSubmitButton > button[kind="primary"] p { color: #fff !important; }
-      div.stButton > button[kind="primary"]:hover, div.stFormSubmitButton > button[kind="primary"]:hover {
-        background: #173317 !important; border-color: #173317 !important; color: #fff !important;
-      }
-
-      /* Alertas */
-      [data-testid="stAlertContainer"] { background: var(--paper) !important; border: 1px solid var(--border) !important; border-radius: 12px !important; color: var(--ink) !important; }
-      [data-testid="stAlertContainer"] [data-testid^="stAlertContent"] { background: transparent !important; color: inherit !important; }
-      [data-testid="stAlertContainer"] p, [data-testid="stAlertContainer"] svg { color: inherit !important; fill: currentColor !important; }
-      [data-testid="stAlertContainer"]:has([data-testid="stAlertContentSuccess"]) { background: #edf3e7 !important; border-color: #aebfa3 !important; color: #244323 !important; }
-      [data-testid="stAlertContainer"]:has([data-testid="stAlertContentWarning"]) { background: #fff4df !important; border-color: #d6b77d !important; color: #663c18 !important; }
-      [data-testid="stAlertContainer"]:has([data-testid="stAlertContentError"]) { background: #fff0ef !important; border-color: #d7a09c !important; color: #652b2b !important; }
-      [data-testid="stAlertContainer"]:has([data-testid="stAlertContentInfo"]) { background: #edf4fa !important; border-color: #adc4d2 !important; color: #243b4a !important; }
-
-      button:focus-visible, a:focus-visible, input:focus-visible, [role="combobox"]:focus-visible, [tabindex="0"]:focus-visible {
-        outline: 3px solid var(--focus) !important;
-        outline-offset: 2px !important;
-      }
-      hr { border-color: var(--border); margin: 1.2rem 0; }
-      footer { visibility: hidden; }
-      @media (max-width: 700px) {
-        h1 { font-size: 2.05rem !important; }
-        h2 { font-size: 1.35rem !important; }
-        .block-container { padding-left: 1rem; padding-right: 1rem; }
-      }
-    </style>
-    """,
+    """__TEMA_CSS__""",
     unsafe_allow_html=True,
 )
 
@@ -491,9 +389,9 @@ def make_series_chart(frame: pd.DataFrame, title: str, unit: str, variable_name:
         title={"text": title, "font": {"size": 17, "color": "#34412f"}},
         height=370,
         margin={"l": 65, "r": 20, "t": 60, "b": 35},
-        paper_bgcolor="#fffef9",
-        plot_bgcolor="#fffef9",
-        font={"family": "Arial, sans-serif", "color": "#46513f", "size": 14},
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        font={"family": "Manrope, Arial, sans-serif", "color": "#46513f", "size": 14},
         hovermode="x unified",
         legend={"orientation": "h", "y": 1.13, "x": 1, "xanchor": "right"},
         xaxis={"title": None, "showgrid": False, "zeroline": False, "tickfont": {"size": 13}},
@@ -527,7 +425,7 @@ def make_station_map(stations: list[dict[str, Any]], selected_code: str | None =
     map_object = folium.Map(
         location=center,
         zoom_start=11 if len(located) > 1 else 13,
-        tiles="OpenStreetMap",
+        tiles="CartoDB positron",
         control_scale=True,
         prefer_canvas=True,
     )
@@ -1085,7 +983,7 @@ with right_latest:
             if is_fresh is True:
                 st.success(freshness)
             elif is_fresh is False:
-                st.warning(f"{freshness}. Confira a data antes de usar este valor.")
+                st.warning(f"{freshness}. Confira a data antes de usar este valor.", icon="⚠️")
             else:
                 st.info(freshness)
             with st.expander("Detalhes desta medida"):
@@ -1194,6 +1092,7 @@ with st.expander("Sobre as medidas e o histórico de dados"):
         ]
         extra_api_columns = [column for column in visible_coverage.columns if str(column).startswith("API: ")]
         visible_coverage = visible_coverage[base_columns + extra_api_columns]
+        visible_coverage = visible_coverage.rename(columns={"API: nulos": "Falhas no registro"})
 
         for column in ("Primeira data", "Data mais recente"):
             if column in visible_coverage:
